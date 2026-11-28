@@ -33,4 +33,4 @@ This is not a conventional runtime NVN-to-Vulkan wrapper: shader translation is 
 
 ## Current status
 
-The upstream source is pinned as a submodule. No translator, Vulkan replay, driver, or APK code has been changed yet. The first code patch will follow source inspection and a reproducible failing test; guessing at GPU limits or changing shader semantics without such a test is unsafe.
+The pinned upstream NVN host, Android Vulkan replay, and Maxwell/Ampere shader translator are built into the ARM64 test APK. The existing Vulkan backend already performs capability detection and includes generic Qualcomm/driver-ID fallbacks; it is not an Adreno 810-specific replacement driver. The A810 repository currently adds a Luigi's Mansion 3 fixed-resolution profile recommendation and build/diagnostic automation, but has not changed shader translation semantics or Vulkan replay semantics. The next device-specific code patch requires the phone's `Graphics self-test` / Vulkan readiness output and a reproducible failure. Do not guess GPU limits or alter shader semantics without that evidence.
