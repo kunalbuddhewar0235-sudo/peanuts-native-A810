@@ -1,0 +1,102 @@
+# Android Memory Governor — Stability Design (Adreno 810)
+
+Status: design and acceptance criteria only. This document does not claim that runtime enforcement is implemented.
+
+## Goal
+
+Keep Android responsive while reducing Switch-runtime out-of-memory failures. The governor must prefer a controlled reduction in game-side cache growth over system-wide memory pressure, launcher restarts, or abrupt process death.
+
+Target context: Android on an 8 GB physical-RAM device with Adreno 810. The design is conservative and must be validated on the actual phone before enabling device-specific thresholds.
+
+## Non-negotiable rules
+
+1. Do not reserve all RAM for the game. Android, SurfaceFlinger, the launcher, input, audio, and background services need headroom.
+2. Do not use a fixed "4 GB GPU RAM" setting. Physical RAM, Android process memory, and Vulkan heap budget are different quantities.
+3. Do not treat `MemAvailable` or `ActivityManager.MemoryInfo.availMem` as memory owned by the game. They are system-wide signals and include reclaimable memory.
+4. If `VK_EXT_memory_budget` is available, use its per-heap budget/usage as a GPU allocation signal, not as a substitute for system RAM telemetry. If absent, mark the signal unavailable; do not fabricate it.
+5. Never evict memory still referenced by an in-flight command buffer, fence, descriptor, image view, or guest-visible NVN object. Defer destruction until the relevant GPU work completes.
+6. Do not kill Android processes, change LMK policy, write privileged sysctls, or disable Android services.
+7. Do not silently fall back to unsafe allocations when telemetry is missing. Use the conservative profile and record why.
+
+## Signals to collect
+
+- Physical RAM total and system available RAM (Android `ActivityManager.MemoryInfo`; optionally corroborate with `/proc/meminfo` where permitted).
+- Android `lowMemory` and `threshold` flags/values.
+- Runtime process PSS/RSS and native allocation estimates, sampled without blocking render or guest threads.
+- Vulkan physical-device memory heaps and types.
+- `VK_EXT_memory_budget` budget and usage, only when extension is enabled and the driver reports it.
+- App lifecycle and Android trim-memory callbacks, where the app integration exposes them.
+- Allocation failures, Vulkan result codes, and cache hit/miss/eviction counts.
+
+Each sample must carry a timestamp and validity flag. Missing/stale signals must not be interpreted as zero usage or unlimited headroom.
+
+## Budget policy
+
+Compute independent limits for (a) process working set, (b) Vulkan heap allocations, and (c) reclaimable caches. Never add these limits together as if they were separate pools of physical RAM.
+
+- Establish a configurable Android safety reserve from measured device data. The reserve is a floor for the system, not a promise that Android will never use more.
+- Derive the runtime's soft budget from current system headroom after the reserve, then clamp it by the process policy and the Vulkan heap budget where available.
+- Keep a separate emergency margin; stop speculative/pre-warming allocations before reaching it.
+- Recompute on memory-pressure callbacks and periodically at safe points. Avoid frequent oscillation with hysteresis and minimum dwell time.
+- If `lowMemory` is true, available memory falls below Android's reported threshold plus the safety margin, or Vulkan heap budget is nearly exhausted: enter PRESSURE mode immediately.
+- If telemetry is invalid, stale, or inconsistent: enter CONSERVATIVE mode.
+
+No numeric reserve or allocation ceiling is hard-coded by this design. Choose values only after collecting idle-system and game-load measurements on the target phone.
+
+## Pressure states and actions
+
+| State | Entry condition | Allowed response |
+|---|---|---|
+| NORMAL | Valid telemetry; comfortable headroom | Normal bounded allocations; no unbounded caches |
+| CONSERVATIVE | Missing/stale telemetry or headroom approaching reserve | Disable speculative uploads/prewarming; lower cache growth limits |
+| PRESSURE | Android low-memory signal, reserve breach, or Vulkan budget pressure | Stop optional allocations; trim reclaimable caches; reduce texture/shader cache retention |
+| CRITICAL | Allocation failure or imminent system reserve breach | Reject/defer nonessential allocations cleanly; drain completed work; release only unreferenced resources; surface a diagnostic reason |
+
+Recovery must require headroom above the entry threshold by a hysteresis margin for a sustained interval. Do not jump directly from CRITICAL to NORMAL.
+
+## Reclamation order
+
+1. Drop unused CPU-side decoded assets and temporary staging buffers.
+2. Evict least-recently-used shader/pipeline cache entries that are not in use.
+3. Evict unreferenced texture/image cache entries after last-use fences complete.
+4. Release completed transient upload/readback buffers and pools.
+5. Reduce future texture/streaming residency and defer optional work.
+
+Never evict live guest memory, active render targets, resources referenced by pending GPU work, or resources still reachable through NVN object handles. Cache eviction must not invalidate persistent on-disk shader caches unless the cache format/version changes.
+
+## Allocation and failure handling
+
+- Check allocation sizes and arithmetic for overflow before calling Vulkan.
+- Track allocation ownership, heap/type, lifetime, and last-use fence.
+- Handle `VK_ERROR_OUT_OF_DEVICE_MEMORY` and `VK_ERROR_OUT_OF_HOST_MEMORY` as explicit state transitions; do not blindly retry the same request.
+- Retry only after a meaningful reclamation step and only when the resource is safe to recreate.
+- Keep guest-visible behavior deterministic: if an essential allocation cannot be satisfied, report a controlled game/runtime error rather than corrupting memory or silently substituting an incompatible resource.
+- Record the requested size, heap, budget/usage snapshot, process memory snapshot, pressure state, and reclamation result.
+
+## Luigi's Mansion 3 validation
+
+Use the existing low-RAM test profile as a baseline; do not change its values without new logs:
+
+- `low_ram_place_part_mb=256`
+- `low_ram_img_cache_max_mb=1024`
+
+Run the same game build, update/DLC set, save, scene, graphics driver, resolution, and test sequence for each comparison. Capture logs before launch, during loading, after entering gameplay, and after a repeat scene transition. A single successful launch is not sufficient.
+
+Pass criteria:
+- Android remains responsive and the launcher does not restart.
+- No runtime OOM, Vulkan allocation failure, device loss, or GPU use-after-free.
+- Cache trimming never destroys in-flight resources.
+- Repeated load/scene transitions do not show monotonically growing process or Vulkan heap usage without a bounded plateau.
+- Performance degradation under pressure is graceful and logged.
+- Qualcomm System driver remains a tested fallback; Turnip is evaluated separately.
+
+## Required implementation sequence
+
+1. Add telemetry and structured diagnostics only; verify readings against Android system tools on the phone.
+2. Add a pure policy/state-machine module with host-side unit tests and synthetic telemetry cases.
+3. Integrate Android trim-memory and lifecycle signals without doing heavy work on callback threads.
+4. Add bounded cache controls and fence-safe deferred reclamation.
+5. Add allocation-failure handling and pressure-state diagnostics.
+6. Validate on the phone with Qualcomm System driver first, then test Turnip independently.
+
+Do not combine this work with shader translation changes or virtual-pool mapping changes in one patch. Keep each change reviewable and bisectable.
