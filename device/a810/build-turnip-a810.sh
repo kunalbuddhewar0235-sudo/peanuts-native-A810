@@ -164,11 +164,11 @@ with zipfile.ZipFile(package) as archive:
     if meta.get("driverVersion") != expected_version:
         raise SystemExit("meta.json driverVersion does not match pinned build")
     elf = archive.read(library)
-    if len(elf) < 64 or elf[:4] != b"\\x7fELF" or elf[4] != 2 or elf[5] != 1:
+    if len(elf) < 64 or elf[:4] != b"\x7fELF" or elf[4] != 2 or elf[5] != 1:
         raise SystemExit("driver library is not a little-endian ELF64 file")
     if int.from_bytes(elf[18:20], "little") != 183:
         raise SystemExit("driver library is not ELF AArch64")
 print("Driver ZIP metadata, flat layout, and ELF ABI checks passed.")
 PY
 sha256sum "$PKG" | tee "$ROOT/peanuts-a810-turnip-sha256.txt"
-printf 'Built package: %s\\n' "$PKG"
+printf 'Built package: %s\n' "$PKG"
