@@ -10,7 +10,8 @@ import java.util.regex.Pattern;
 /** Installs the actual Turnip ZIP through Peanuts Native's production DriverZip class. */
 public final class TurnipPackageInstallSmokeTest {
     private static String field(String json, String key) {
-        Matcher m = Pattern.compile("\\"" + key + "\\"\\s*:\\s*\\"([^\\"]*)\\"").matcher(json);
+        String quote = Pattern.quote("\"");
+        Matcher m = Pattern.compile(quote + Pattern.quote(key) + quote + "\\s*:\\s*" + quote + "((?:\\\\.|[^\"\\\\])*)" + quote).matcher(json);
         return m.find() ? m.group(1) : "";
     }
 
