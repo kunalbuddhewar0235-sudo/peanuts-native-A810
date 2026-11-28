@@ -99,7 +99,7 @@ jobs:
           retention-days: 7
 
       - name: Upload build identity
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: peanuts-native-a810-build-info
           path: |
