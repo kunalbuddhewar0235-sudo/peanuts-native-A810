@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Reproducible A810 optional Vulkan driver build; source revision is pinned below.
+
 ROOT="${RUNNER_TEMP:-$(pwd)}"
 WORK="$ROOT/a810-turnip-work"
 OUT="$ROOT/a810-turnip-out"
