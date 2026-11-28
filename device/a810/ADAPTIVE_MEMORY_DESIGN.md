@@ -22,7 +22,7 @@ This does not mean Switch and Android have identical operating systems or ABIs. 
 5. Preserve command order, barriers, semaphores, fences, resource lifetime, image layouts, formats, mip levels, render-target contents and guest-visible completion.
 6. Test each graphics feature with focused self-tests and representative game scenes before enabling it broadly.
 
-## Adaptive memory policy
+## Device-specific memory profile\n\nThe target has 8 GiB physical RAM and an Adreno 810 unified-memory Vulkan path; it must not be treated like a phone with dedicated VRAM. The current Luigi's Mansion 3 overlay uses `low_ram_place_part_mb=256` and `low_ram_img_cache_max_mb=1024`. These are per-title Android low-RAM hooks, not fixed allocations. The image-cache limit continues to be constrained by measured `MemAvailable`, Vulkan heap budget/usage and PSI. The guest Switch app-pool and heap profile remain unchanged.\n\n## Adaptive memory policy
 
 Use adaptive allocation rather than a fixed 4 GB ceiling. Every allocation must remain bounded by measured Android process headroom and Vulkan heap budget; reported free RAM is not automatically available to the app.
 
@@ -50,4 +50,4 @@ Capture Vulkan heap size/budget, allocation failures, image and pipeline cache b
 
 ## Current status
 
-This is a design contract, not a claim that the adaptive allocator or new graphics chunk scheduler has already been implemented. Runtime changes must be made in the canonical upstream graphics source or a reproducible overlay, with regression tests and an APK build. The existing A810 baseline workflow builds a diagnostic test APK; it does not prove game compatibility.
+This is a design contract, not a claim that a new allocator or graphics chunk scheduler has already been implemented. The existing upstream adaptive Vulkan image-cache policy is being configured through the reproducible A810 profile overlay; the standalone four-pool accounting module is not linked into the production APK. Runtime changes must be made in canonical upstream graphics source or a reproducible overlay, with regression tests and an APK build. The existing A810 baseline workflow builds a diagnostic test APK; it does not prove game compatibility.
