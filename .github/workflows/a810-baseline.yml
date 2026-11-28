@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: a810-baseline-\${{ github.ref }}
+  group: a810-baseline-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -85,8 +85,8 @@ jobs:
         with:
           name: peanuts-native-a810-build-info
           path: |
-            \${{ runner.temp }}/a810-apk-sha256.txt
-            \${{ runner.temp }}/a810-packer/xlate.log
-            \${{ runner.temp }}/a810-packer/spvtools.log
+            ${{ runner.temp }}/a810-apk-sha256.txt
+            ${{ runner.temp }}/a810-packer/xlate.log
+            ${{ runner.temp }}/a810-packer/spvtools.log
           if-no-files-found: warn
           retention-days: 7
