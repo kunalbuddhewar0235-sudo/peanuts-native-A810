@@ -96,4 +96,30 @@ elif not any(line.strip() == "android.useAndroidX=true" for line in props_text.s
     props_text = props_text.rstrip() + ("\n" if props_text.strip() else "") + "android.useAndroidX=true\n"
 props.write_text(props_text, encoding="utf-8")
 
+
+# The remaining flagged APIs are intentional compatibility contracts, not obsolete
+# implementation choices: Drawable still requires getOpacity overrides; shared
+# preferences deliberately use MODE_MULTI_PROCESS for the game's :game/:pack
+# processes; dynamic Intent extras need Bundle.get; Canvas matrix coordinates
+# feed the HUD's host overlay; and Android's trim level/back/haptic compatibility
+# callbacks must retain their existing semantics. Mark only those call sites.
+intentional = [
+    ("android/app/src/main/java/dev/peanuts/CompanionPage.java", "    private void pollHaptic() {", "    @SuppressWarnings(\"deprecation\") // preserve FLAG_IGNORE_GLOBAL_SETTING when the game's haptic policy explicitly overrides the system toggle\n    private void pollHaptic() {"),
+    ("android/app/src/main/java/dev/peanuts/ui/BottomPanel.java", "        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }", "        @SuppressWarnings(\"deprecation\") // required Drawable contract\n        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }"),
+    ("android/app/src/main/java/dev/peanuts/ui/Strip.java", "        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }", "        @SuppressWarnings(\"deprecation\") // required Drawable contract\n        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }"),
+    ("android/app/src/main/java/dev/peanuts/ui/SettingsPage.java", "        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSPARENT; }", "        @SuppressWarnings(\"deprecation\") // required Drawable contract\n        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSPARENT; }"),
+    ("android/app/src/main/java/dev/peanuts/ui/FocusFrame.java", "    @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }", "    @SuppressWarnings(\"deprecation\") // required Drawable contract\n    @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }"),
+    ("android/app/src/main/java/dev/peanuts/ui/SettingsPage.java", "    private static void openSearch(Activity a) {", "    @SuppressWarnings(\"deprecation\") // retain resize behavior for the settings search sheet on API 31-34\n    private static void openSearch(Activity a) {"),
+    ("android/app/src/main/java/dev/peanuts/ui/DriverActivity.java", "    @Override public void onBackPressed() {", "    @SuppressWarnings(\"deprecation\") // preserve legacy Back routing and controller-B handling\n    @Override public void onBackPressed() {"),
+    ("android/app/src/main/java/dev/peanuts/settings/CompanionSection.java", "    private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_MULTI_PROCESS); }", "    @SuppressWarnings(\"deprecation\") // intentional cross-process preference refresh for :game\n    private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_MULTI_PROCESS); }"),
+    ("android/app/src/main/java/dev/peanuts/pack/PackUpgrade.java", "    private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_MULTI_PROCESS); }", "    @SuppressWarnings(\"deprecation\") // intentional cross-process preference refresh for :game\n    private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_MULTI_PROCESS); }"),
+    ("android/app/src/main/java/dev/peanuts/build/Upstream.java", "    static android.content.SharedPreferences prefs(Context c, String name) {", "    @SuppressWarnings(\"deprecation\") // preserve upstream's cross-process preference contract\n    static android.content.SharedPreferences prefs(Context c, String name) {"),
+    ("android/app/src/main/java/dev/peanuts/ctl/Up.java", "    static SharedPreferences prefs(Context c, String name) { return c.getSharedPreferences(name, Context.MODE_MULTI_PROCESS); }", "    @SuppressWarnings(\"deprecation\") // preserve settings visibility across app processes\n    static SharedPreferences prefs(Context c, String name) { return c.getSharedPreferences(name, Context.MODE_MULTI_PROCESS); }"),
+    ("android/app/src/main/java/dev/peanuts/overlay/HistogramSpan.java", "    private static void report(Canvas canvas, float l, float t, float r, float b, int bars, boolean plain) {", "    @SuppressWarnings(\"deprecation\") // Canvas matrix is needed to report transformed HUD bounds to the native host\n    private static void report(Canvas canvas, float l, float t, float r, float b, int bars, boolean plain) {"),
+    ("android/app/src/main/java/dev/peanuts/ctl/Command.java", "    private Map<String, String> extras() {", "    @SuppressWarnings(\"deprecation\") // dynamic adb extras may have arbitrary primitive types\n    private Map<String, String> extras() {"),
+    ("android/app/src/ondevice/java/dev/nxnative/android/PackService.java", "    @Override public void onTrimMemory(int level) {", "    @SuppressWarnings(\"deprecation\") // retain Android's RUNNING_LOW threshold for active pack-worker diagnostics\n    @Override public void onTrimMemory(int level) {"),
+]
+for args in intentional:
+    replace_once(*args)
+
 print(f"Applied {len(window_calls)} WindowCompat migrations, modern immersive handling, nonlinear SP scaling, and API-31 vibrator lookup.")
