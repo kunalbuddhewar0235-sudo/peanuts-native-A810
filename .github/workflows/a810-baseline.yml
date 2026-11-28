@@ -28,6 +28,13 @@ jobs:
           submodules: recursive
           persist-credentials: false
 
+      - name: Apply and test NVN engine checked-range hardening
+        run: |
+          python3 device/a810/apply-engine-hardening.py
+          cc -std=c11 -O2 -Wall -Wextra -Werror -I upstream/dm/gfx/nvn \
+            device/a810/test-nvn-range.c -o "$RUNNER_TEMP/test-nvn-range"
+          "$RUNNER_TEMP/test-nvn-range"
+
       - name: Apply and verify audited compiler cleanups
         run: python3 device/a810/apply-compiler-cleanups.py
 
