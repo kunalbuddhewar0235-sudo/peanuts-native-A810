@@ -25,6 +25,24 @@ git -C mesa-a8xx fetch --depth=1 origin "$MESA_COMMIT"
 git -C mesa-a8xx checkout --detach "$MESA_COMMIT"
 cd mesa-a8xx
 
+# The A8XX fork's register-scale option used a function call in a static
+# initializer, which Clang correctly rejects. Keep the debug option but read it
+# as an ordinary local value when the helper is called.
+python3 - <<'PY'
+from pathlib import Path
+p = Path("src/freedreno/ir3/ir3_compiler.c")
+s = p.read_text()
+bad = "static const int scale = debug_get_num_option(\\"IR3_REG_SCALE\\", 0);"
+good = "const int scale = debug_get_num_option(\\"IR3_REG_SCALE\\", 0);"
+if bad in s:
+    s = s.replace(bad, good, 1)
+elif good not in s:
+    raise SystemExit("Expected IR3_REG_SCALE initializer not found; refusing unreviewed patch")
+p.write_text(s)
+if good not in p.read_text():
+    raise SystemExit("IR3 register-scale compile fix did not apply")
+PY
+
 printf '#define TUGEN8_DRV_VERSION "%s"\n' "$BUILD_TAG" > src/freedreno/vulkan/tu_version.h
 
 TOOLBIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
