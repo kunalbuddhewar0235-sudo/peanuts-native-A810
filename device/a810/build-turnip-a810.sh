@@ -37,7 +37,7 @@ cpp = ['ccache', '$TOOLBIN/aarch64-linux-android34-clang++', '-fno-exceptions', 
 c_ld = '$TOOLBIN/ld.lld'
 cpp_ld = '$TOOLBIN/ld.lld'
 strip = '$TOOLBIN/llvm-strip'
-pkg-config = ['env', 'PKG_CONFIG_LIBDIR=$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/pkgconfig', '/usr/bin/pkg-config']
+pkg-config = ['env', 'PKG_CONFIG_LIBDIR=$NDK/pkg-config', '/usr/bin/pkg-config']
 
 [host_machine]
 system = 'android'
