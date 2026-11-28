@@ -14,9 +14,12 @@ Do not build a CPU instruction translator or CPU JIT as part of this A810 graphi
 This does not mean Switch and Android have identical operating systems or ABIs. Existing host/runtime handling still has to provide the required guest services, but CPU instruction translation is not the optimization target here.
 
 ## Universal Switch 1 content compatibility
-## Universal Switch 1 content compatibility
 
 The required product target is one shared Switch 1 graphics translation backend for base games, installed game updates, patches and DLC. Do not fork the graphics backend per title or assume that a base-game profile alone describes the installed content set.
+
+### Android execution architecture
+
+The Android port takes over the guest NVN entry points and replays their recorded command stream through Vulkan. This is not a binary port of Nintendo's GM20B kernel driver, and it does not need to reproduce unused NVIDIA device nodes or ioctls. The host must implement the NVN-visible semantics and only the guest service calls that are actually required; Vulkan device memory, queue submission, fences and Android presentation are handled by the host backend. Keep the `nvdrv` failure stubs for paths that are intentionally unsupported clearly reported rather than pretending that a complete `nvservices` stack exists.
 
 ### Content and version identity
 
@@ -80,4 +83,4 @@ Capture Vulkan heap size/budget, allocation failures, image and pipeline cache b
 
 ## Current status
 
-This is a design contract, not a claim that a new allocator or graphics chunk scheduler has already been implemented. The existing upstream adaptive Vulkan image-cache policy is being configured through the reproducible A810 profile overlay; the standalone four-pool accounting module is not linked into the production APK. Runtime changes must be made in canonical upstream graphics source or a reproducible overlay, with regression tests and an APK build. The existing A810 baseline workflow builds a diagnostic test APK; it does not prove game compatibility.
+The upstream Android backend already contains NVN-to-Vulkan replay, guest pool placement, image allocation, draw/dispatch replay, shader-library loading, synchronization and presentation code. The A810 overlay currently supplies conservative per-title memory defaults and a separate guest-memory accounting foundation; that standalone module is not linked into the production APK. The CI build is a diagnostic build and its host-side tests are not proof of successful game execution on the Nothing Phone 3a. Device validation must establish Vulkan feature support, actual driver identity, shader coverage, memory headroom, sustained thermals and game-scene correctness before any A810-specific fast path is enabled.
