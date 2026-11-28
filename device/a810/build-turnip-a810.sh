@@ -32,8 +32,8 @@ python3 - <<'PY'
 from pathlib import Path
 p = Path("src/freedreno/ir3/ir3_compiler.c")
 s = p.read_text()
-bad = "static const int scale = debug_get_num_option(\\"IR3_REG_SCALE\\", 0);"
-good = "const int scale = debug_get_num_option(\\"IR3_REG_SCALE\\", 0);"
+bad = 'static const int scale = debug_get_num_option("IR3_REG_SCALE", 0);'
+good = 'const int scale = debug_get_num_option("IR3_REG_SCALE", 0);'
 if bad in s:
     s = s.replace(bad, good, 1)
 elif good not in s:
