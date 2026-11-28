@@ -31,6 +31,10 @@ This is not a conventional runtime NVN-to-Vulkan wrapper: shader translation is 
 4. Reproduce a translation defect with a minimal shader test; fix the decoder/lowering rule at its source.
 5. Follow upstream's contributor and shader-chain procedure: regenerate chain headers only with the prescribed tools, rebuild the shader library, run SPIR-V validation and the graphics self-test, then test representative games. Never commit binaries, chain lock files, or hand-edited chain headers.
 
+## Chunked execution
+
+See [the A810 chunked GPU execution rollout](CHUNKED_EXECUTION.md) for the existing upstream texture-prune and command-arena mechanisms, the conservative live test sequence, memory-safety invariants, and the evidence required before adding a new replay scheduler.
+
 ## Current status
 
 The upstream source is pinned as a submodule. No translator, Vulkan replay, driver, or APK code has been changed yet. The first code patch will follow source inspection and a reproducible failing test; guessing at GPU limits or changing shader semantics without such a test is unsafe.
