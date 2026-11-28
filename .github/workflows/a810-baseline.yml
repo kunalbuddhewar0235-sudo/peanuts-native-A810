@@ -89,7 +89,7 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null
           "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
-          brew install ninja
+          if ! command -v ninja >/dev/null 2>&1; then brew install ninja; fi
 
       - name: Run Android API 31 and log-digest regression tests
         working-directory: upstream
@@ -151,7 +151,7 @@ jobs:
           "$APKSIGNER" verify --verbose "$APK"
 
       - name: Upload Gradle diagnostics report
-        if: always()
+        if: always() && hashFiles('upstream/android/app/build/reports/problems/problems-report.html') != ''
         uses: actions/upload-artifact@v6
         with:
           name: peanuts-native-a810-gradle-diagnostics
