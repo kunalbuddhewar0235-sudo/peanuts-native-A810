@@ -1,6 +1,6 @@
 # A810 / 4 GB working-set profile — audit and design
 
-Status: upstream audit completed; no runtime code has been changed yet.
+Status: upstream memory paths audited; conservative Luigi's Mansion 3 low-RAM profile overrides are applied by the reproducible A810 overlay. The new standalone four-pool policy test is not wired into production.
 
 ## Device target
 - Phone: Nothing Phone 3a
@@ -26,7 +26,7 @@ The upstream source already contains substantial memory-management work. We shou
    - It reports no virtual-address-memory use and a 2.94 GB game heap.
    This is a guest address-space layout, not a 4 GB physical-RAM reservation.
 
-## Immediate A810 plan
+## Applied profile-only A/B configuration\n\nThe A810 build overlay now applies these keys to Luigi's Mansion 3 only:\n- `low_ram_place_part_mb=256`\n- `low_ram_img_cache_max_mb=1024`\n- Retains the already-reviewed `DM_LM3_FIXED_RES=on` recommendation for the Adreno profile.\n\nThe upstream low-RAM hooks apply on Android devices with `MemTotal <= 12 GiB`, which includes this 8 GB phone. The placement threshold is not a global RAM limit. The image-cache value is a ceiling on the existing measured limit, which still responds to Android `MemAvailable`, Vulkan heap budget/usage and PSI pressure. No `low_ram_app_pool_mb` value is forced: that setting only changes the total reported to the game SDK, and it has not been measured for Luigi's Mansion 3 on this phone.\n\nKeep the user's current `DM_MEM_FILEBACK_KINDS=2` and `DM_MEM_FILEBACK_MB=1024` as a separate experiment; do not raise the file-backed pool or change it in the same A/B run. File backing can transiently copy data and increase peak RSS.\n\n## Immediate A810 plan
 
 ### Phase A — baseline first
 - Import and pin the exact upstream source commit.
