@@ -59,9 +59,11 @@ jobs:
 
       - name: Build the on-device packer and shader translator
         run: |
-          zsh upstream/android/ondevice/build.sh "$RUNNER_TEMP/a810-packer" all
+          zsh upstream/peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/a810-packer" all
           test -f "$RUNNER_TEMP/a810-packer/stage/lib/libdmsh_xlate.so"
           test -f "$RUNNER_TEMP/a810-packer/stage/lib/libSPIRV-Tools-shared.so"
+          test -x "$RUNNER_TEMP/a810-packer/stage/python/bin/nxpack_worker"
+          test -f "$RUNNER_TEMP/a810-packer/stage/python/lib/python3.14/lib-dynload/_nxyaz0.cpython-314-aarch64-linux-android.so"
 
       - name: Build the all-profile generic-host test APK
         working-directory: upstream/android/app
