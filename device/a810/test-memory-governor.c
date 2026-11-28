@@ -32,6 +32,12 @@ int main(void) {
     assert(d.state == A810_MEM_CONSERVATIVE);
     assert(d.gpu_headroom_bytes == 0);
 
+    s.configured_android_reserve_bytes = 0;
+    d = a810_mem_govern(&s, A810_MEM_NORMAL);
+    assert(d.state == A810_MEM_CONSERVATIVE);
+    assert(d.process_limit_bytes == s.process_bytes);
+
+    s.configured_android_reserve_bytes = 1 * A810_GIB;
     s.vulkan_budget_valid = true;
     s.vulkan_heap_budget_bytes = 2 * A810_GIB;
     s.vulkan_heap_usage_bytes = 2 * A810_GIB;
