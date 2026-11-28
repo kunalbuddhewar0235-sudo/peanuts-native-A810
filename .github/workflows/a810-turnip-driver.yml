@@ -6,6 +6,8 @@ on:
     paths:
       - ".github/workflows/a810-turnip-driver.yml"
       - "device/a810/build-turnip-a810.sh"
+      - "device/a810/TurnipPackageInstallSmokeTest.java"
+      - "device/a810/test-turnip-app-contract.py"
   workflow_dispatch:
 
 permissions:
@@ -26,6 +28,20 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check out the pinned Peanuts Native loader
+        uses: actions/checkout@v5
+        with:
+          repository: igawa6/peanuts-native
+          ref: dbbdb852e5fed02aeec6bdaba458f96e6b9c4db1
+          path: upstream
+          persist-credentials: false
+
+      - name: Set up Java 17 for the production driver-installer smoke test
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - name: Install Mesa Android build dependencies
         run: |
           sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
@@ -44,6 +60,18 @@ jobs:
       - name: Build Android ARM64 KGSL Turnip driver
         run: |
           bash device/a810/build-turnip-a810.sh
+
+      - name: Test the real driver ZIP with Peanuts Native installer and loader
+        run: |
+          mkdir -p "$RUNNER_TEMP/turnip-smoke-classes"
+          javac -Xlint:all,-try -Werror -d "$RUNNER_TEMP/turnip-smoke-classes" \
+            upstream/android/app/src/main/java/dev/nxnative/android/DriverZip.java \
+            upstream/android/app/src/main/java/dev/nxnative/android/Streams.java \
+            device/a810/TurnipPackageInstallSmokeTest.java
+          java -cp "$RUNNER_TEMP/turnip-smoke-classes" dev.nxnative.android.TurnipPackageInstallSmokeTest \
+            "$RUNNER_TEMP/peanuts-a810-turnip-experimental.zip" "$RUNNER_TEMP/turnip-installed"
+          python3 device/a810/test-turnip-app-contract.py \
+            "$RUNNER_TEMP/peanuts-a810-turnip-experimental.zip" upstream
 
       - name: Upload installable Peanuts GPU driver package
         uses: actions/upload-artifact@v6
