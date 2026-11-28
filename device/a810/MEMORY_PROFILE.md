@@ -1,30 +1,62 @@
-# A810 / 4 GB working-set profile — design note
+# A810 / 4 GB working-set profile — audit and design
 
-Status: design only; not wired into runtime yet.
+Status: upstream audit completed; no runtime code has been changed yet.
 
-## Device facts
+## Device target
+- Phone: Nothing Phone 3a
 - SoC: Qualcomm Snapdragon 7s Gen 3
 - GPU: Adreno 810
 - Physical RAM: 8 GB
-- Android reports substantial OS and vendor memory use; available memory is dynamic.
+- Requested target: keep the emulator/game process near a 4 GB working-set ceiling where the title permits it. This is a soft engineering target, not a promise of 4 GB available RAM or universal game compatibility.
 
-## Budget policy
-The 4 GB target is a soft ceiling for the emulator process working set, not a promise that 4 GB is available to it. The runtime must query Android memory pressure and lower optional caches before critical allocations fail.
+## Upstream audit (main at `dbbdb852e5fed02aeec6bdaba458f96e6b9c4db1`)
+The upstream source already contains substantial memory-management work. We should extend and measure it rather than create a parallel allocator.
 
-Priority order:
-1. Preserve process stability and avoid Android low-memory-killer termination.
-2. Bound shader and pipeline caches.
-3. Bound decoded texture and transient render-target caches.
-4. Avoid duplicate staging copies; release staging buffers promptly.
-5. Use file-backed mappings only where the existing allocator and access pattern support them; treat them as storage-backed, not as extra RAM.
-6. Log allocation category, requested bytes, resident bytes where measurable, cache evictions, and failure reason.
+1. `dm/gfx/vk_android/vka_lowram.h`: low-RAM profile keys exist for devices with 12 GiB RAM or less. They tune placement part size, image-cache ceiling and app-pool sizing. The feature is profile-driven; it is not a blanket global 4 GB cap.
+2. `dm/gfx/vk_android/vka_texlimit.h`: texture-cache policy responds to RAM, heap budget and Linux PSI memory pressure. The source notes Android lmkd reacts to time tasks stall on memory, not simply a free-RAM number.
+3. `dm/gfx/vk_android/vka_fileback.h` and `vka_mem.c`: file-backed guest pools move selected CPU-read-only pools to a sparse file mapping. This can let clean pages be dropped and reread from storage, but transitions copy data and can temporarily increase RAM use. The source explicitly documents a 2.9 GB shader-code-pool case whose conversion increased process memory from 5.7 to 7.4 GB and was killed by Android.
+4. `docs/reference/memory.md`: guest heap, app pool, alias region, stacks and virtual address memory must match the title's expectations. Do not treat these as interchangeable host-RAM knobs.
+5. `dm/games/0100DCA0064A6000/README.md`: Luigi's Mansion 3 already has a documented 4 GB guest layout:
+   - `mem_reserve=0x100000000` (4 GiB)
+   - `mem_alias=0x10000000` (256 MiB)
+   - `mem_stack=0x10000000` (256 MiB)
+   - `app_pool=0xCD500000` (3,285 MiB)
+   - `sys_resource=0`
+   - `mem_used=0x4600000` (70 MiB)
+   - It reports no virtual-address-memory use and a 2.94 GB game heap.
+   This is a guest address-space layout, not a 4 GB physical-RAM reservation.
 
-## Not yet safe to implement as fixed numbers
-Exact per-pool limits require inspection of upstream allocators and measurements on the target phone. Do not set a single 4 GB hard allocation cap or blindly tune DM_MEM_FILEBACK_* variables without tracing their implementation.
+## Immediate A810 plan
 
-## Acceptance tests
-- Baseline and profile builds compile.
-- Unit tests cover budget accounting, overflow, allocation failure and cache eviction.
-- No regression in startup/readiness checks.
-- Repeatable game tests at launcher, loading, intro and gameplay.
-- Compare peak PSS/RSS, Android kill/OOM evidence, frame pacing and visual correctness.
+### Phase A — baseline first
+- Import and pin the exact upstream source commit.
+- Build an untouched baseline APK and run the upstream tests.
+- Run Luigi's Mansion 3 with the current profile before changing memory behaviour.
+- Record readiness output, selected GPU driver, Android memory/PSI observations, process PSS/RSS, and the last log lines before exit.
+
+### Phase B — profile-only A/B
+- Keep the title's established guest layout above unless a log proves a guest-layout error.
+- Use the existing per-game RAM saver/file-backed pool option only as an A/B experiment, not as a default assumption.
+- Preserve the system GPU driver as rollback.
+- Do not change allocator internals and profile values in the same test.
+
+### Phase C — targeted changes
+- Inspect actual implementations and call sites for low-RAM keys, cache ceilings, file-backed pool selection and Android memory telemetry.
+- Add only device-justified Adreno 810 changes. Any change must have unit coverage, an A/B switch, and a rollback path.
+- Prioritize reducing peak transient copies and cache residency; do not increase guest heap or app-pool values to mask Android process kills.
+
+## Safety and acceptance criteria
+- A successful compile is not a successful device test.
+- File-backed storage is not extra RAM and does not guarantee stability; it consumes storage bandwidth and may add page faults.
+- Never force a fixed 4 GiB allocation cap without tracing all consumers.
+- Validate launcher, loading, intro and gameplay separately for Luigi's Mansion 3.
+- Compare peak PSS/RSS, PSI/memory pressure, cache sizes, frame pacing, rendering correctness and Android kill/OOM reason.
+- Keep every experimental option reversible.
+
+## Source references
+- Upstream: https://github.com/igawa6/peanuts-native
+- Luigi's Mansion 3 profile: https://github.com/igawa6/peanuts-native/tree/main/dm/games/0100DCA0064A6000
+- Memory reference: https://github.com/igawa6/peanuts-native/blob/main/docs/reference/memory.md
+- Low-RAM policy: https://github.com/igawa6/peanuts-native/blob/main/dm/gfx/vk_android/vka_lowram.h
+- Texture pressure policy: https://github.com/igawa6/peanuts-native/blob/main/dm/gfx/vk_android/vka_texlimit.h
+- File-backed pools: https://github.com/igawa6/peanuts-native/blob/main/dm/gfx/vk_android/vka_fileback.h
