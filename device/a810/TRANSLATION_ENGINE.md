@@ -17,7 +17,7 @@ This is not a conventional runtime NVN-to-Vulkan wrapper: shader translation is 
 ## Development rules
 
 - Keep upstream source pinned as a Git submodule at `upstream/`; do not copy the entire upstream tree into this repository. The prior snapshot-import workflow failed and a full source snapshot is unnecessarily large.
-- Put A810-specific, reviewable changes in `patches/` or in this repository's own source overlay. Do not edit the upstream submodule in-place and assume those edits will persist.
+- Put A810-specific, reviewable changes in `patches/` or in this repository's own source overlay. Do not edit the upstream submodule in-place and assume those edits will persist. Upstream's contributor rules prohibit edits under `dm/third_party/`; treat the vendored Ryujinx dependency as immutable and use upstream-approved translator integration points or submit dependency fixes upstream.
 - A general translation fix must be title-independent. Use a game profile only to reproduce or verify a bug, not to hide a shared translator defect.
 - Do not hand-edit `dmsh_chain.h`, `dmsh_chain_vk.h`, or chain lock files. The upstream scripts regenerate them.
 - Any change to the shader translator or its chain requires the upstream prescribed full-chain rebuild, SPIR-V validation, and before/after library comparison. A successful Python unit test alone is not proof of GPU correctness.
@@ -29,7 +29,7 @@ This is not a conventional runtime NVN-to-Vulkan wrapper: shader translation is 
 2. Establish a reproducible Android/Vulkan shader self-test on the target device.
 3. Capture the target driver's Vulkan limits/features and compare them with the translator answers and Vulkan ABI.
 4. Reproduce a translation defect with a minimal shader test; fix the decoder/lowering rule at its source.
-5. Regenerate chain headers, rebuild the shader library, run SPIR-V validation and the graphics self-test, then test representative games.
+5. Follow upstream's contributor and shader-chain procedure: regenerate chain headers only with the prescribed tools, rebuild the shader library, run SPIR-V validation and the graphics self-test, then test representative games. Never commit binaries, chain lock files, or hand-edited chain headers.
 
 ## Current status
 
