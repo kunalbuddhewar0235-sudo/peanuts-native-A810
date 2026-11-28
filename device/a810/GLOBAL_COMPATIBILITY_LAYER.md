@@ -1,6 +1,6 @@
 # Global Snapdragon 7s Gen 3 compatibility layer
 
-Status: architecture and audit plan committed. Runtime implementation is gated on importing and building the upstream source; no unverified C/C++ changes are being presented as implemented.
+Status: the generic upstream runtime memory policy is already present and built. This repository has not yet added an A810-specific runtime memory or Vulkan policy change. The remaining A810 work is device measurement, regression coverage, and evidence-based tuning; no unverified C/C++ change is presented as implemented.
 
 ## Scope
 
