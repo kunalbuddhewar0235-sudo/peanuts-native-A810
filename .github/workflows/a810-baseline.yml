@@ -2,7 +2,7 @@ name: A810 Android baseline APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, "fix/a810-graphics-compatibility-audit"]
     paths:
       - ".github/workflows/a810-baseline.yml"
       - "upstream"
