@@ -31,6 +31,9 @@ jobs:
       - name: Apply and verify audited compiler cleanups
         run: python3 device/a810/apply-compiler-cleanups.py
 
+      - name: Apply reviewed Android API deprecation cleanups
+        run: python3 device/a810/apply-android-api-cleanups.py
+
       - name: Apply and verify A810 graphics profile overrides
         run: |
           python3 device/a810/apply-profile-overrides.py
