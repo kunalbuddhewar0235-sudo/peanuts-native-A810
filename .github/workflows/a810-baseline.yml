@@ -59,6 +59,13 @@ jobs:
             -o "$RUNNER_TEMP/t_android_zshare"
           "$RUNNER_TEMP/t_android_zshare"
 
+      - name: Test Android low-RAM profile policy
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra \
+            upstream/dm/host/tests/t_android_lowram.c \
+            -o "$RUNNER_TEMP/t_android_lowram"
+          "$RUNNER_TEMP/t_android_lowram"
+
       - name: Set up Java 17
         uses: actions/setup-java@v5
         with:
