@@ -75,6 +75,12 @@ jobs:
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
           brew install ninja
 
+      - name: Run Android API 31 and log-digest regression tests
+        working-directory: upstream
+        run: |
+          python3 -m unittest discover -s dm/tools/tests -p 'test_android_api31.py' -v
+          python3 -m unittest discover -s dm/tools/tests -p 'test_android_logdigest.py' -v
+
       - name: Build the on-device packer and shader translator
         run: |
           zsh upstream/peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/a810-packer" all
@@ -97,8 +103,25 @@ jobs:
           test -s out/nxnative-android-peanuts.apk
           shasum -a 256 out/nxnative-android-peanuts.apk | tee "$RUNNER_TEMP/a810-apk-sha256.txt"
 
+      - name: Verify APK package, ABI, native libraries and signature
+        working-directory: upstream/android/app
+        run: |
+          APK=out/nxnative-android-peanuts.apk
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='dev.nxnative.android.a810'"
+          "$AAPT" dump badging "$APK" | grep -F "sdkVersion:'31'"
+          ZIP_LIST="$(unzip -Z1 "$APK")"
+          for lib in libnxhost.so libnxlaunch.so libnxpack.so libpython3.14.so libdmsh_xlate.so libSPIRV-Tools-shared.so libzbicdec.so libcra.so; do
+            printf '%s\\n' "$ZIP_LIST" | grep -Fxq "lib/arm64-v8a/$lib" || {
+              echo "Missing ARM64 native library: $lib" >&2
+              exit 1
+            }
+          done
+          "$APKSIGNER" verify --verbose "$APK"
+
       - name: Upload A810 test APK
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: peanuts-native-a810-graphics-v3-apk
           path: upstream/android/app/out/nxnative-android-peanuts.apk
@@ -106,7 +129,7 @@ jobs:
           retention-days: 7
 
       - name: Upload build identity
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: peanuts-native-a810-build-info
           path: |
