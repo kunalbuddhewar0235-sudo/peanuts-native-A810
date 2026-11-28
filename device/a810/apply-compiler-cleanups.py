@@ -105,11 +105,11 @@ gradle_edits = [
     ("    buildFeatures { buildConfig true }", "    buildFeatures { buildConfig = true }"),
     ("            signingConfig nxLive || nxRelease ? signingConfigs.live : signingConfigs.debug",
      "            signingConfig = nxLive || nxRelease ? signingConfigs.live : signingConfigs.debug"),
-    ("         cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1' }",
+    ("        cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1' }",
      "         cmake { path = file('src/main/cpp/CMakeLists.txt'); version = '3.22.1' }"),
     ("        jniLibs { useLegacyPackaging false }",
      "        jniLibs { useLegacyPackaging = false }"),
-    ("     lint { abortOnError false; checkReleaseBuilds false }",
+    ("    lint { abortOnError false; checkReleaseBuilds false }",
      "     lint { abortOnError = false; checkReleaseBuilds = false }"),
 ]
 for old, new in gradle_edits:
