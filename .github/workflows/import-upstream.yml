@@ -1,32 +1,35 @@
-name: Import upstream source
+name: Refresh upstream source pin
 on:
   workflow_dispatch:
     inputs:
-      upstream_ref:
-        description: Upstream branch or tag to import
+      target_branch:
+        description: Branch whose upstream submodule pin should be updated
         required: true
-        default: main
+        default: translation-engine/a810-base
 permissions:
   contents: write
 jobs:
-  import:
+  refresh:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out this project
+      - name: Check out project and upstream submodule
         uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.target_branch }}
           fetch-depth: 0
-      - name: Copy upstream source into this repository
+          submodules: recursive
+      - name: Advance the upstream pin
         env:
-          UPSTREAM_REF: ${{ inputs.upstream_ref }}
+          TARGET_BRANCH: ${{ inputs.target_branch }}
         run: |
           set -euo pipefail
-          git clone --depth 1 --branch "$UPSTREAM_REF" https://github.com/igawa6/peanuts-native.git /tmp/upstream
-          # Keep this workflow, the device profile, and Git history.
-          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github ! -name device -exec rm -rf {} +
-          tar --exclude=.git -C /tmp/upstream -cf - . | tar -xf - -C .
-          git add -A
+          git submodule update --remote upstream
+          if git diff --quiet -- upstream; then
+            echo "Upstream is already at the pinned commit."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Import upstream Peanuts Native source at $UPSTREAM_REF"
-          git push origin HEAD:main
+          git add upstream
+          git commit -m "Update Peanuts Native upstream source pin"
+          git push origin "HEAD:${TARGET_BRANCH}"
