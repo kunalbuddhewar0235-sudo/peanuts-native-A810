@@ -76,4 +76,11 @@ replace_once("android/app/src/main/java/dev/peanuts/CompanionPage.java",
              "                VibratorManager m = getContext().getSystemService(VibratorManager.class);\n"
              "                vibrator = m != null ? m.getDefaultVibrator() : null;")
 
+# WindowCompat is provided by AndroidX Core; the upstream app did not previously
+# declare this dependency. Keep the version pinned for reproducible builds.
+gradle = ROOT / "android/app/build.gradle"
+gradle_text = gradle.read_text(encoding="utf-8")
+if "androidx.core:core:" not in gradle_text:
+    gradle.write_text(gradle_text.rstrip() + "\n\ndependencies {\n    implementation 'androidx.core:core:1.15.0'\n}\n", encoding="utf-8")
+
 print(f"Applied {len(window_calls)} WindowCompat migrations, modern immersive handling, nonlinear SP scaling, and API-31 vibrator lookup.")
