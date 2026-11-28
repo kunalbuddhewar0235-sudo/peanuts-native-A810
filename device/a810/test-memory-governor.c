@@ -45,6 +45,29 @@ int main(void) {
     assert(d.state == A810_MEM_PRESSURE);
     assert(d.trim_gpu_caches);
 
+    /* A missing sample must set every conservative action, not just reject
+     * optional allocations. Invalid prior state must also fail closed. */
+    d = a810_mem_govern(NULL, A810_MEM_NORMAL);
+    assert(d.state == A810_MEM_CONSERVATIVE);
+    assert(d.process_limit_bytes == 0);
+    assert(d.stop_optional_allocations);
+    assert(d.trim_cpu_caches);
+    assert(d.trim_gpu_caches);
+    assert(d.defer_nonessential_work);
+
+    d = a810_mem_govern(&s, (a810_mem_state)99);
+    assert(d.state >= A810_MEM_CONSERVATIVE);
+
+    /* Overflow in process + headroom must saturate before the 4 GiB cap. */
+    s.system_available_bytes = UINT64_MAX;
+    s.configured_android_reserve_bytes = 1;
+    s.process_bytes = UINT64_MAX - 1024;
+    s.process_memory_valid = true;
+    s.system_memory_valid = true;
+    s.vulkan_budget_valid = false;
+    d = a810_mem_govern(&s, A810_MEM_NORMAL);
+    assert(d.process_limit_bytes == A810_PROCESS_HARD_CAP);
+
     puts("A810 memory governor policy tests passed");
     return 0;
 }
