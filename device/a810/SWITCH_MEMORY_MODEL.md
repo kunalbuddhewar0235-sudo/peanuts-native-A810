@@ -26,11 +26,12 @@ The Luigi's Mansion 3 profile retains its existing guest values:
 - `mem_stack = 0x10000000`
 
 For Android devices in the upstream low-RAM class (MemTotal <= 12 GiB), this repository now adds:
-- `low_ram_img_cache_max_mb = 1536`
+- `low_ram_place_part_mb = 256
+- `low_ram_img_cache_max_mb = 1024``
 
 This is a **ceiling on the Vulkan image-cache limit**, not a fixed VRAM allocation and not a hard cap on the game's working set. The upstream policy still measures MemAvailable, Vulkan heap budget/usage and memory PSI below the ceiling. It protects the recent working set; if all over-limit images are in use or GPU-owned and not safely evictable, the cache can remain above the ceiling rather than corrupting rendering. `DM_VK_IMG_LIMIT_MB`, when explicitly set, replaces the measured rule and this profile ceiling.
 
-The 1536 MiB value is an initial conservative A/B tuning value for the 8 GiB device class, not a Switch specification and not yet validated on the Nothing Phone 3a. Keep the Qualcomm system Vulkan driver as default. Do not enable an experimental Turnip driver globally.
+The 256 MiB placement threshold and 1024 MiB image-cache ceiling are conservative A810 A/B starting values, not Switch specifications and not yet validated on the Nothing Phone 3a. The 256 MiB threshold makes sufficiently large guest pools place incrementally; the 1024 MiB value caps the image cache only. Both remain subordinate to the upstream pressure/budget rules. No low_ram_app_pool_mb override is applied because Luigi's Mansion 3's heap/cache behaviour has not yet been measured on this phone. Keep the Qualcomm system Vulkan driver as default. Do not enable an experimental Turnip driver globally.
 
 ## Validation and next tuning gate
 
@@ -83,3 +84,14 @@ Still required before claiming the requested architecture is implemented:
 
 A successful C policy unit test or APK build is not proof of any of those
 remaining runtime behaviours.
+
+
+## Production integration boundary
+
+The upstream runtime currently creates one emulated application process and enforces that title's application heap, alias mappings, and profile app-pool limits in its existing SVC dispatcher. It does not run a full Horizon system with independently scheduled HOME/applet/secure/non-secure processes. The four-pool C policy module added in this repository is a standalone, synthetic policy unit-test foundation; it is not linked into the Android APK and must not be described as production four-pool enforcement.
+
+The safe production integration for this device is therefore:
+1. Preserve the existing, title-specific Switch application memory layout and SVC enforcement.
+2. Use upstream's measured Android RAM/Vulkan-budget/PSI texture-cache policy and low-RAM profile hooks.
+3. Keep Android/Qualcomm system allocations and protected carveouts owned by Android.
+4. Add any future applet/system-pool emulation only alongside real guest process/service lifetimes, backed by Switch firmware evidence and kernel-behaviour tests—not by assigning arbitrary slices of Android RAM.
