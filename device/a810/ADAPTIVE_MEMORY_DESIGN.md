@@ -1,42 +1,53 @@
-# A810 adaptive-memory implementation contract
+# A810 graphics-translation and adaptive-memory implementation contract
 
-Target: Nothing Phone 3a, Snapdragon 7s Gen 3 / Adreno 810, Android 17, 8 GB physical RAM.
+Target: Nothing Phone 3a, Snapdragon 7s Gen 3 / Adreno 810, Android 17, 8 GB RAM.
+Priority: stable graphics, bounded memory use and consistent frame pacing.
 
-## Decision
+## Scope decision
 
-Use adaptive allocation. There is no fixed 4 GB hard cap. The engine may grow its working set when a title requires it, but every allocation is bounded by live Android memory headroom and the Vulkan heap budget.
+Do not build a CPU instruction translator or CPU JIT as part of this A810 graphics project. The game's ARM64 CPU code is executed natively by the host's ARM64 runtime. The work here is the graphics translation/replay path:
 
-## Required accounting domains
+1. Translate Nintendo Switch NVN graphics commands and resource semantics into Android Vulkan operations.
+2. Translate Switch Maxwell/Ampere shader programs into Vulkan-compatible SPIR-V for the target driver's capabilities.
+3. Manage images, buffers, descriptors, pipelines, uploads, synchronization and presentation without losing guest-visible ordering or contents.
 
-Track these independently; never add them together as if they were one interchangeable pool:
+This does not mean Switch and Android have identical operating systems or ABIs. Existing host/runtime handling still has to provide the required guest services, but CPU instruction translation is not the optimization target here.
 
-- guest address space and guest-backed pages;
-- native host allocations and translated-code cache;
+## Graphics work priorities
+
+1. Audit the current NVN command coverage and identify unsupported or partially implemented commands.
+2. Audit shader translation correctness and SPIR-V validation for Adreno 810's reported Vulkan features and limits.
+3. Profile CPU-side command recording separately from GPU execution; optimize the graphics path without changing guest CPU instruction semantics.
+4. Add safe chunking to graphics work only: bounded command-recording/replay batches, incremental uploads and frame-spread cache pruning.
+5. Preserve command order, barriers, semaphores, fences, resource lifetime, image layouts, formats, mip levels, render-target contents and guest-visible completion.
+6. Test each graphics feature with focused self-tests and representative game scenes before enabling it broadly.
+
+## Adaptive memory policy
+
+Use adaptive allocation rather than a fixed 4 GB ceiling. Every allocation must remain bounded by measured Android process headroom and Vulkan heap budget; reported free RAM is not automatically available to the app.
+
+Track these separately:
 - Vulkan device-local allocations and image/pipeline caches;
-- staging/upload/readback allocations;
+- staging, upload and readback allocations;
+- guest-backed graphics resources and aliases;
+- native host allocations;
 - Android process and system memory pressure.
 
-## Allocation policy
+Grow allocations incrementally and check every result. Under pressure, reclaim only reconstructible data first: stale pipeline/shader cache entries, completed staging buffers and safely evictable texture-cache entries. Never evict live render targets, GPU-written contents that have not been preserved, resources referenced by in-flight submissions, or guest-visible memory. If the active graphics working set cannot fit, report the failing allocation/domain and fail safely rather than corrupting the frame or repeatedly evicting and re-uploading active resources.
 
-1. Query Android memory pressure and Vulkan heap/budget data at startup and periodically during play.
-2. Set soft targets from measured headroom; do not hard-code a 4 GB ceiling or assume all reported free memory is available to the app.
-3. Grow allocations incrementally. Check every allocation result and retain a recoverable failure path.
-4. Under pressure, reclaim only reconstructible data first: stale shader/pipeline cache entries, unused translation blocks, completed staging buffers and safely evictable texture cache entries.
-5. Never evict live render targets, GPU-written contents that have not been preserved, resources referenced by in-flight submissions, or guest-visible memory.
-6. If the live working set cannot fit, report the exact failing allocation/domain and fail safely. Do not silently discard game state or repeatedly evict and re-upload the active scene.
-7. File-backed memory is a backing mechanism, not extra physical RAM. Include its page-cache and I/O costs in measurements.
+File-backed memory is a backing mechanism, not extra physical RAM. Include its page-cache and I/O costs in measurements.
 
-## Chunked execution constraints
+## Graphics chunking constraints
 
-- CPU execution batches must end only at translator-defined safe boundaries and preserve guest exceptions, atomics, memory ordering and thread scheduling.
-- NVN/Vulkan replay batches must preserve command order, barriers, semaphores, fences and guest-visible completion.
-- Texture streaming may split transfers, but must preserve format, layout, mip, copy and lifetime semantics.
-- Every batch has a bounded work/time target and can yield; no arbitrary splitting of guest instruction streams.
+- NVN/Vulkan replay batches may yield only at safe command boundaries and must preserve all ordering and synchronization semantics.
+- Texture/buffer transfers may be split into bounded pieces only when formats, layouts, offsets, pitches, mip levels and completion semantics remain identical.
+- Cache pruning must preserve current/live images and all resources referenced by pending GPU work.
+- Every chunk has a bounded work/time target; never split an operation whose semantics require atomic completion.
 
 ## Measurements required before tuning
 
-Capture Android process PSS/RSS, Vulkan heap size and budget, allocation failures, cache bytes/hits/evictions/re-uploads, in-flight resource counts, CPU translation cache bytes, frame p50/p95/p99, GPU time and thermal state. Compare identical scenes and builds.
+Capture Vulkan heap size/budget, allocation failures, image and pipeline cache bytes/hits/evictions/re-uploads, in-flight resource counts, staging bytes, command-recording time, GPU time, frame p50/p95/p99, Android process PSS/RSS and thermal state. Compare identical scenes, driver, resolution and duration.
 
 ## Current status
 
-This file is the design contract only. It does not implement an adaptive allocator or chunk scheduler. Runtime changes must be made in the canonical upstream source/overlay, accompanied by tests and an APK build. The existing A810 baseline workflow is triggered by changes under device/a810 and produces a diagnostic test APK; it does not prove game compatibility.
+This is a design contract, not a claim that the adaptive allocator or new graphics chunk scheduler has already been implemented. Runtime changes must be made in the canonical upstream graphics source or a reproducible overlay, with regression tests and an APK build. The existing A810 baseline workflow builds a diagnostic test APK; it does not prove game compatibility.
