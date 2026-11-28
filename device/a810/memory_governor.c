@@ -15,7 +15,7 @@ a810_mem_decision a810_mem_govern(const a810_mem_sample *s,
     }
 
     reserve = s->configured_android_reserve_bytes;
-    if (!s->system_memory_valid || !s->process_memory_valid) {
+    if (!s->system_memory_valid || !s->process_memory_valid || reserve == 0) {
         d.state = A810_MEM_CONSERVATIVE;
         d.process_limit_bytes = min_u64(A810_PROCESS_HARD_CAP,
                                        s->process_memory_valid ? s->process_bytes : 0);
