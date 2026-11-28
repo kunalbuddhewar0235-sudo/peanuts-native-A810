@@ -44,3 +44,42 @@ On the phone, compare the same Luigi's Mansion 3 scene and driver with:
 - FPS and frame-time stability.
 
 If the working set remains above the ceiling, do not lower the value blindly. Capture the diagnostic line first. The next step is to identify whether the pressure comes from guest buffers, Vulkan images, GPU-written images, shader/pipeline caches or temporary upload copies. Preserve the game profile's application pool unless a reproducible guest allocation failure proves its sizing is wrong.
+
+## Implemented foundation (2026-11-28)
+
+The repository now contains `switch_guest_memory.h/.c` and
+`test-switch-guest-memory.c`. This first implementation provides:
+
+- Four separately accounted guest pools (application, applet, secure-system,
+  non-secure-system), with pool capacities supplied by an explicit profile.
+- Per-pool reserve/release accounting with limit and underflow checks.
+- Application heap resize in exact 2 MiB increments, charged against the
+  application pool.
+- Guest virtual-address range validation for 32-, 36- and 38-bit profiles.
+- A CI compile-and-run test step in the A810 baseline workflow.
+
+The test fixture's pool split is synthetic test data only; it is not asserted
+to be Nintendo's real pool split. No undocumented pool sizes are hard-coded.
+
+**Important implementation boundary:** this foundation is not yet wired into
+the production Horizon SVC dispatcher or the Android guest-memory backend.
+The upstream runtime already has a real guest address reservation, heap/alias
+mapping and a substantial SVC memory test suite, but currently models one
+running application process. The new accounting module does not yet replace
+or govern those allocations.
+
+Still required before claiming the requested architecture is implemented:
+1. Connect pool accounting to production SVC/process resource-limit paths.
+2. Connect guest VA ranges to the existing reserved address space, mapping,
+   permissions and ASLR setup; validate every mapping operation.
+3. Implement real process classes/lifetimes for applet and system services,
+   rather than reporting synthetic counters.
+4. Verify page-table and physical-protection semantics that can be represented
+   safely on Android; Android/Qualcomm carveouts remain owned by the host OS.
+5. Integrate suspend/resume with the emulator lifecycle and prove guest state
+   preservation across Android backgrounding.
+6. Run the existing SVC memory suite plus new integration tests and on-device
+   Vulkan/LM3 stress tests.
+
+A successful C policy unit test or APK build is not proof of any of those
+remaining runtime behaviours.
