@@ -84,7 +84,11 @@ if "androidx.core:core:" not in gradle_text:
     gradle.write_text(gradle_text.rstrip() + "\n\ndependencies {\n    implementation 'androidx.core:core:1.15.0'\n}\n", encoding="utf-8")
 
 # Enable AndroidX explicitly for the AndroidX Core compatibility API.
-props = ROOT / "gradle.properties"
+# Gradle is invoked from android/app, whose root project is upstream/android.
+wrong_props = ROOT / "gradle.properties"
+if wrong_props.is_file() and wrong_props.read_text(encoding="utf-8").strip() == "android.useAndroidX=true":
+    wrong_props.unlink()
+props = ROOT / "android/gradle.properties"
 props_text = props.read_text(encoding="utf-8") if props.exists() else ""
 if not any(line.strip() == "android.useAndroidX=true" for line in props_text.splitlines()):
     props.write_text(props_text.rstrip() + ("\n" if props_text.strip() else "") + "android.useAndroidX=true\n", encoding="utf-8")
