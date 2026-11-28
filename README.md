@@ -37,6 +37,10 @@ The APK is a baseline diagnostic build, not a claim that every game works on thi
 
 The CI gate currently runs six native importer tests (including the XCI parser test), Vulkan texture-cache, low-RAM profile and Qualcomm shared-memory safety tests, Android API 31 and log-digest regressions, builds the on-device packer/shader translator, then builds and signature-verifies the ARM64 APK. These checks do not exercise launching a retail XCI in the Android UI or prove game compatibility; validate those separately on the phone.
 
+## Optional Adreno 810 Turnip driver
+
+The repository also builds an optional Android ARM64/KGSL Mesa Turnip driver ZIP from a pinned A8XX-targeted source fork. It is experimental and is not the phone's kernel driver or a replacement for Qualcomm's system driver. Keep **System** as the default and test Turnip only per-game after a Vulkan readiness check. See [the driver build and test procedure](device/a810/TURNIP_DRIVER.md).
+
 ## Device target and constraints
 
 - Android ARM64, Nothing Phone 3a.
