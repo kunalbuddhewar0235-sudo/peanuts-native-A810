@@ -23,10 +23,13 @@ jobs:
     timeout-minutes: 120
     steps:
       - name: Check out project and pinned upstream
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           submodules: recursive
           persist-credentials: false
+
+      - name: Apply and verify audited compiler cleanups
+        run: python3 device/a810/apply-compiler-cleanups.py
 
       - name: Apply and verify A810 graphics profile overrides
         run: |
@@ -34,13 +37,13 @@ jobs:
           grep -F $'recommend\tdriver.id=8\toption.DM_LM3_FIXED_RES=on' upstream/dm/games/0100DCA0064A6000/game.tsv
 
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Set up .NET 10
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v5
         with:
           dotnet-version: "10.0.x"
 
@@ -76,10 +79,10 @@ jobs:
       - name: Build the all-profile generic-host test APK
         working-directory: upstream/android/app
         run: |
-          ./gradlew --no-daemon \
+          ./gradlew --no-daemon --warning-mode all \
             -PnxApp=peanuts \
             -PnxAppId=a810 \
-            -PnxLabel="Peanuts Native A810 Graphics Test v2" \
+            -PnxLabel="Peanuts Native A810 Graphics Test v3" \
             -PnxGenericHost=true \
             -PnxPackStage="$RUNNER_TEMP/a810-packer/stage" \
             -PnxLsfg=false \
@@ -88,9 +91,9 @@ jobs:
           shasum -a 256 out/nxnative-android-peanuts.apk | tee "$RUNNER_TEMP/a810-apk-sha256.txt"
 
       - name: Upload A810 test APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
-          name: peanuts-native-a810-graphics-v2-apk
+          name: peanuts-native-a810-graphics-v3-apk
           path: upstream/android/app/out/nxnative-android-peanuts.apk
           if-no-files-found: error
           retention-days: 7
