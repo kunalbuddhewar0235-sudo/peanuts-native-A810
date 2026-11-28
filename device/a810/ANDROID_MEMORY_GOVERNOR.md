@@ -1,6 +1,6 @@
 # Android Memory Governor — Stability Design (Adreno 810)
 
-Status: policy-core prototype added; Android/runtime integration and enforcement are not implemented. The 4 GiB value is a policy ceiling, not a reserved allocation.
+Status: policy-core prototype added; a process-aware soft ceiling is now wired into Vulkan texture-cache growth in the Android build overlay. A hard cap over every allocation in the process is still not implemented. The 4 GiB value is not a reserved allocation.
 
 ## Goal
 
@@ -43,6 +43,17 @@ Compute independent limits for (a) process working set, (b) Vulkan heap allocati
 - If telemetry is invalid, stale, or inconsistent: enter CONSERVATIVE mode.
 
 The process ceiling is fixed at 4 GiB by the requested policy. The Android reserve is supplied by the future telemetry/configuration layer and is not yet calibrated. The prototype uses provisional 512 MiB and 1 GiB hysteresis thresholds plus a 256 MiB Vulkan-headroom warning; tune these only after idle and game-load measurements on the target phone.
+
+## Implemented runtime slice: process-aware texture-cache growth
+
+The A810 build overlay patches the pinned Vulkan replay's `vka_texlimit.h` and `vka_tex.c` before the Android build:
+
+- Samples the game's process `VmRSS` from `/proc/self/status` on the existing texture-cache limit-update cadence.
+- Applies `DM_VK_PROCESS_CACHE_CAP_MB` (default 4096 MiB) as an additional ceiling on *future texture-cache growth*: current cached image bytes plus the remaining process RSS headroom.
+- Retains the upstream independent `MemAvailable`, PSI, Vulkan heap-budget, working-set, floor, and fence-safe eviction rules.
+- `DM_VK_PROCESS_CACHE_CAP_MB=0` disables this additional ceiling.
+
+This is a real runtime cache-growth control, but **not a hard 4 GiB process limit**. It cannot prevent guest placed-memory pools, native heaps, stacks, shader compilation, staging allocations, or other non-texture allocations from taking the process above 4 GiB. The existing 512 MiB texture-cache floor and protected working set can also take precedence over the soft target. Do not describe this change as a total process-memory cap or guaranteed OOM prevention.
 
 ## Pressure states and actions
 
