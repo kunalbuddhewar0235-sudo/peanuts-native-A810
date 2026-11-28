@@ -1,6 +1,11 @@
 name: A810 Android baseline APK
 
 on:
+  pull_request:
+    paths:
+      - ".github/workflows/a810-baseline.yml"
+      - "upstream"
+      - "device/a810/**"
   push:
     branches: [main]
     paths:
