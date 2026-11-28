@@ -1,40 +1,53 @@
-# Peanuts Native A810 — device compatibility work
+# Peanuts Native A810 — translation-engine development
 
-This repository is the device-specific development workspace for the Nothing Phone 3a (Snapdragon 7s Gen 3, Adreno 810, 8 GB physical RAM).
+This repository tracks the upstream Peanuts Native graphics pipeline and develops measured, title-independent improvements for the Nothing Phone 3a (Snapdragon 7s Gen 3, Adreno 810, 8 GB RAM).
+
+## Primary objective
+
+**Develop the actual graphics translation path**, not a replacement GPU driver and not only a device compatibility layer:
+
+- NVN host semantics and command recording: `upstream/dm/gfx/nvn/`
+- Android Vulkan replay: `upstream/dm/gfx/vk_android/`
+- Maxwell/Ampere shader translation and SPIR-V library generation: `upstream/dm/gfx/tools/`
+- Translator integration and shader tests: `upstream/dm/gfx/tools/` and `upstream/dm/gfx/tests/`. The vendored `upstream/dm/third_party/` code is treated as immutable; any dependency update must follow upstream's documented process.
+
+The shader translator runs during game preparation; the NVN host records API commands and the Android Vulkan backend replays them. See [the A810 translation-engine integration notes](device/a810/TRANSLATION_ENGINE.md).
 
 ## Upstream source
 
-The upstream project is https://github.com/igawa6/peanuts-native. Its current architecture uses native ARM64 game code, a Horizon/SVC and SDK service host, and NVN-to-Vulkan graphics translation. This repository must track upstream rather than invent a replacement emulator.
+The upstream repository is pinned as a Git submodule at `upstream/`. Initialize it with:
 
-## Bootstrap
+```sh
+git submodule update --init --recursive
+```
 
-1. Open **Actions → Import upstream source**.
-2. Select `main` (or a reviewed upstream tag) and run the workflow.
-3. The workflow imports a source snapshot into this repository's `main` branch.
-4. Review the imported upstream commit and license before making device changes.
-
-The import workflow intentionally creates a snapshot commit, not a claim that upstream Git history has been preserved. Do not run it after device changes without first preserving those changes in a branch.
+The pin is updated through **Actions → Refresh upstream source pin**. This replaces the earlier full-snapshot import approach, which failed and unnecessarily duplicated large game shader tables and tool binaries.
 
 ## Device target and constraints
 
-- Android ARM64, Nothing OS on Snapdragon 7s Gen 3.
-- Adreno 810; Vulkan driver behaviour must be measured on-device.
-- 8 GB physical RAM; the requested 4 GB budget is an application/emulator working-set ceiling, **not** 4 GB of guaranteed free RAM.
-- Stability is the primary objective. No claim of all-game compatibility or a guaranteed 30 FPS target is made.
+- Android ARM64, Nothing Phone 3a.
+- Snapdragon 7s Gen 3, Adreno 810.
+- 8 GB physical RAM.
+- Stability first; any 4 GB working-set goal is a measured target, not a fixed guest-memory limit or guaranteed allocation.
+- Adreno 810 Vulkan features and limits must be captured on the phone before changing translator answers, descriptor alignment, subgroup assumptions or shared-memory limits.
 
-## Engineering sequence
+## Development sequence
 
-1. Import and pin upstream source; record exact upstream commit.
-2. Build an untouched baseline APK and run existing tests.
-3. Audit allocation, cache, shader, texture and mapped-file lifetimes using actual source.
-4. Add an opt-in A810 memory profile with conservative budgets and telemetry; never change global Android memory policy.
-5. Add targeted Vulkan/device workarounds only when logs or reproducible tests justify them.
-6. Test Luigi's Mansion 3 at launcher, loading, intro and gameplay checkpoints; compare logs and peak memory.
+1. Keep an untouched upstream baseline and establish a reproducible build/test path.
+2. Run the Vulkan graphics self-test on the target device and capture driver properties.
+3. Reproduce a shader or replay defect with a minimal test.
+4. Fix the underlying translator/replay semantic error in an upstream-approved source location, preferably for all titles. Do not patch files under `dm/third_party/`.
+5. Regenerate chain headers using upstream tools, rebuild shader libraries, validate SPIR-V, and compare before/after outputs.
+6. Test representative games and preserve a rollback path.
 
-## Safety rules
+## Current status
 
-- Keep the upstream/system GPU driver as a rollback option.
-- Do not claim file-backed memory is equivalent to RAM or that swap guarantees stability.
-- Do not increase memory budgets simply to suppress an OOM; Android may kill the process or another app.
-- Never bundle Nintendo firmware, keys, copyrighted game data or title dumps. Use only user-owned lawful test data.
-- Every change needs a test, measured result, and a rollback path.
+The upstream source is pinned in the open development PR. **No translation code or APK has been modified or built yet.** The first runtime code change must be based on an observed failing test and the Adreno 810's actual Vulkan capabilities.
+
+## Safety and reproducibility
+
+- Keep the system GPU driver and a known-good app build as rollback options.
+- File-backed memory is not extra physical RAM.
+- Do not raise memory budgets merely to hide OOM termination.
+- Use only game data lawfully dumped by the user; never commit firmware, keys, game dumps, saves or generated game shader libraries.
+- Every code change needs a reproducible test, measured result and rollback path.
