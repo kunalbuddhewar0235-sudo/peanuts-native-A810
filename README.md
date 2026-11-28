@@ -29,11 +29,13 @@ The **A810 Android baseline APK** workflow builds a debuggable test app from the
 
 1. Open this repository's **Actions** tab.
 2. Select **A810 Android baseline APK** and run it, or wait for the automatic run after a workflow update is merged.
-3. Open the completed run and download the `peanuts-native-a810-test-apk` artifact.
+3. Open the completed run and download the `peanuts-native-a810-graphics-v3-apk` artifact. The current workflow also uploads a `peanuts-native-a810-build-info` artifact containing the APK SHA-256 and translator/SPIR-V build logs.
 4. Install the APK on the phone. It is a test build with its own app ID (`dev.nxnative.android.a810`), so it can sit beside another installation.
 5. Run **Graphics self-test** before loading a game. Share the resulting `selftest-*.log` using the app's Share log action.
 
 The APK is a baseline diagnostic build, not a claim that every game works on this device. The self-test needs no game dump, keys or firmware.
+
+The CI gate currently runs six native importer tests (including the XCI parser test), Vulkan texture-cache and Qualcomm shared-memory safety tests, Android API 31 and log-digest regressions, builds the on-device packer/shader translator, then builds and signature-verifies the ARM64 APK. These checks do not exercise launching a retail XCI in the Android UI or prove game compatibility; validate those separately on the phone.
 
 ## Device target and constraints
 
