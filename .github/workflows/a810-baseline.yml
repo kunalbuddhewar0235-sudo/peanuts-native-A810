@@ -112,7 +112,7 @@ jobs:
           marker = "tasks.withType(JavaCompile).configureEach { options.compilerArgs += ['-Xlint:deprecation'] }"
           if marker in s:
               raise SystemExit('Java deprecation diagnostics already configured')
-          p.write_text(s.rstrip() + "\\n\\n" + marker + "\\n")
+          p.write_text(s.rstrip() + chr(10) + chr(10) + marker + chr(10))
           print('Enabled -Xlint:deprecation on JavaCompile tasks.')
           PY
 
