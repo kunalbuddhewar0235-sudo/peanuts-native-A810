@@ -1,6 +1,12 @@
 name: Build optional A810 Turnip driver ZIP
 
 on:
+  pull_request:
+    paths:
+      - ".github/workflows/a810-turnip-driver.yml"
+      - "device/a810/build-turnip-a810.sh"
+      - "device/a810/TurnipPackageInstallSmokeTest.java"
+      - "device/a810/test-turnip-app-contract.py"
   push:
     branches: [main]
     paths:
