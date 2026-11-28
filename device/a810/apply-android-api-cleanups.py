@@ -83,4 +83,10 @@ gradle_text = gradle.read_text(encoding="utf-8")
 if "androidx.core:core:" not in gradle_text:
     gradle.write_text(gradle_text.rstrip() + "\n\ndependencies {\n    implementation 'androidx.core:core:1.15.0'\n}\n", encoding="utf-8")
 
+# Enable AndroidX explicitly for the AndroidX Core compatibility API.
+props = ROOT / "gradle.properties"
+props_text = props.read_text(encoding="utf-8") if props.exists() else ""
+if not any(line.strip() == "android.useAndroidX=true" for line in props_text.splitlines()):
+    props.write_text(props_text.rstrip() + ("\n" if props_text.strip() else "") + "android.useAndroidX=true\n", encoding="utf-8")
+
 print(f"Applied {len(window_calls)} WindowCompat migrations, modern immersive handling, nonlinear SP scaling, and API-31 vibrator lookup.")
