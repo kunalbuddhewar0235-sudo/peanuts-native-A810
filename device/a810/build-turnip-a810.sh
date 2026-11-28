@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="${RUNNER_TEMP:-$(pwd)}"
+WORK="$ROOT/a810-turnip-work"
+OUT="$ROOT/a810-turnip-out"
+NDK_ZIP="$WORK/android-ndk-r29-linux.zip"
+NDK="$WORK/android-ndk-r29"
+MESA_URL="https://github.com/DiskDVD/MesaA8XX.git"
+MESA_COMMIT="4679de8e41d8a9d7e89011dbd7cc656019d317fe"
+BUILD_TAG="peanuts-a810-${MESA_COMMIT:0:7}"
+
+mkdir -p "$WORK" "$OUT"
+cd "$WORK"
+
+if [[ ! -d "$NDK" ]]; then
+  curl -fL --retry 3 "https://dl.google.com/android/repository/android-ndk-r29-linux.zip" -o "$NDK_ZIP"
+  unzip -q "$NDK_ZIP"
+fi
+
+if [[ ! -d mesa-a8xx/.git ]]; then
+  git clone --filter=blob:none --no-checkout "$MESA_URL" mesa-a8xx
+fi
+git -C mesa-a8xx fetch --depth=1 origin "$MESA_COMMIT"
+git -C mesa-a8xx checkout --detach "$MESA_COMMIT"
+cd mesa-a8xx
+
+printf '#define TUGEN8_DRV_VERSION "%s"\n' "$BUILD_TAG" > src/freedreno/vulkan/tu_version.h
+
+TOOLBIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+export PATH="$TOOLBIN:$PATH"
+cat > android-aarch64.txt <<CROSS
+[binaries]
+ar = '$TOOLBIN/llvm-ar'
+c = ['ccache', '$TOOLBIN/aarch64-linux-android34-clang']
+cpp = ['ccache', '$TOOLBIN/aarch64-linux-android34-clang++', '-fno-exceptions', '-fno-unwind-tables', '-fno-asynchronous-unwind-tables', '--start-no-unused-arguments', '-static-libstdc++', '--end-no-unused-arguments']
+c_ld = '$TOOLBIN/ld.lld'
+cpp_ld = '$TOOLBIN/ld.lld'
+strip = '$TOOLBIN/llvm-strip'
+pkg-config = ['env', 'PKG_CONFIG_LIBDIR=$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/pkgconfig', '/usr/bin/pkg-config']
+
+[host_machine]
+system = 'android'
+cpu_family = 'aarch64'
+cpu = 'armv8'
+endian = 'little'
+CROSS
+
+cat > native.txt <<'NATIVE'
+[binaries]
+c = ['ccache', 'clang']
+cpp = ['ccache', 'clang++']
+ar = 'llvm-ar'
+strip = 'llvm-strip'
+NATIVE
+
+rm -rf build-android-aarch64
+meson setup build-android-aarch64 \
+  --cross-file android-aarch64.txt \
+  --native-file native.txt \
+  --prefix "$OUT" \
+  -Dbuildtype=release \
+  -Dstrip=true \
+  -Dplatforms=android \
+  -Dvideo-codecs= \
+  -Dplatform-sdk-version=36 \
+  -Dandroid-stub=true \
+  -Dgallium-drivers= \
+  -Dvulkan-drivers=freedreno \
+  -Dvulkan-beta=true \
+  -Dfreedreno-kmds=kgsl \
+  -Degl=disabled \
+  -Dandroid-libbacktrace=disabled
+
+ninja -C build-android-aarch64 -j2 install
+
+LIB="$OUT/lib/libvulkan_freedreno.so"
+test -s "$LIB"
+"$TOOLBIN/llvm-readelf" -h "$LIB" | grep -E 'Class:.*ELF64|Machine:.*AArch64'
+
+PKG="$ROOT/peanuts-a810-turnip-experimental.zip"
+PKGDIR="$WORK/package"
+rm -rf "$PKGDIR"
+mkdir -p "$PKGDIR"
+cp "$LIB" "$PKGDIR/"
+cp docs/license.rst "$PKGDIR/LICENSE-MESA.rst"
+if [[ -d licenses ]]; then tar -czf "$PKGDIR/LICENSES-MESA.tar.gz" -C . licenses; fi
+cat > "$PKGDIR/meta.json" <<META
+{
+  "schemaVersion": 1,
+  "name": "Peanuts A810 Turnip Experimental",
+  "description": "Unofficial Mesa A8XX fork build for Adreno 810/812. Experimental optional driver; keep System Qualcomm driver as fallback.",
+  "author": "Mesa / DiskDVD A8XX fork; packaged by Peanuts Native A810 CI",
+  "packageVersion": "1",
+  "vendor": "Mesa Turnip",
+  "driverVersion": "$BUILD_TAG",
+  "minApi": 28,
+  "libraryName": "libvulkan_freedreno.so"
+}
+META
+cat > "$PKGDIR/BUILD-INFO.txt" <<INFO
+Package: Peanuts A810 Turnip Experimental
+Source: $MESA_URL
+Pinned commit: $MESA_COMMIT
+Build target: Android ARM64 / KGSL / Vulkan Freedreno
+Build type: release, stripped
+NDK: android-ndk-r29
+Android target API: 34
+Android platform SDK: 36
+Parallel build jobs: 2
+Built UTC: $(date -u +%Y-%m-%dT%H:%M:%SZ)
+WARNING: Optional experimental driver; not device-validated. Keep System Qualcomm driver selected until Vulkan readiness and game A/B tests pass.
+INFO
+rm -f "$PKG"
+(cd "$PKGDIR" && zip -q -9 "$PKG" *)
+unzip -t "$PKG"
+sha256sum "$PKG" | tee "$ROOT/peanuts-a810-turnip-sha256.txt"
+printf 'Built package: %s\n' "$PKG"
