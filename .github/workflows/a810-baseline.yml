@@ -7,6 +7,12 @@ on:
       - ".github/workflows/a810-baseline.yml"
       - "upstream"
       - "device/a810/**"
+  pull_request:
+    paths:
+      - ".github/workflows/a810-baseline.yml"
+      - "patches/**"
+      - "upstream"
+      - "device/a810/**"
   workflow_dispatch:
 
 permissions:
@@ -27,6 +33,11 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
+
+      - name: Apply A810 Vulkan alignment diagnostic
+        run: |
+          git -C upstream apply ../patches/a810-vk-alignment-readiness.patch
+          git -C upstream diff --check
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
