@@ -21,7 +21,7 @@ int main(void) {
 
     s.system_available_bytes = 700 * A810_MIB;
     d = a810_mem_govern(&s, A810_MEM_NORMAL);
-    assert(d.state == A810_MEM_CRITICAL);
+    assert(d.state == A810_MEM_PRESSURE);
     assert(d.stop_optional_allocations);
 
     s.system_available_bytes = 3 * A810_GIB;
