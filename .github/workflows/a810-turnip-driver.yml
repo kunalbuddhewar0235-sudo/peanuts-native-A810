@@ -8,7 +8,7 @@ on:
       - "device/a810/TurnipPackageInstallSmokeTest.java"
       - "device/a810/test-turnip-app-contract.py"
   push:
-    branches: [main]
+    branches: [main, a810/android-memory-governor-design]
     paths:
       - ".github/workflows/a810-turnip-driver.yml"
       - "device/a810/build-turnip-a810.sh"
