@@ -88,4 +88,44 @@ replace_once(
     "",
 )
 
-print("Applied and verified 6 compiler/manifest cleanups in pinned upstream.")
+# The nonzero frame level is the remaining Clang warning. Starting at this
+# function's own frame is safe and still walks outward through the caller chain.
+replace_once(
+    "dm/host/hle_sdk16.c",
+    "    dm_backtrace((uint64_t)__builtin_frame_address(1));",
+    "    dm_backtrace((uint64_t)__builtin_frame_address(0));",
+)
+
+# Modernize Groovy property assignments without changing the configured values.
+gradle_edits = [
+    ("    namespace 'dev.nxnative.android'", "    namespace = 'dev.nxnative.android'"),
+    ("    ndkVersion '28.2.13676358'", "    ndkVersion = '28.2.13676358'"),
+    ("        versionCode nxVersionCode", "        versionCode = nxVersionCode"),
+    ("        versionName nxVersion", "        versionName = nxVersion"),
+    ("    buildFeatures { buildConfig true }", "    buildFeatures { buildConfig = true }"),
+    ("            signingConfig nxLive || nxRelease ? signingConfigs.live : signingConfigs.debug",
+     "            signingConfig = nxLive || nxRelease ? signingConfigs.live : signingConfigs.debug"),
+    ("         cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1' }",
+     "         cmake { path = file('src/main/cpp/CMakeLists.txt'); version = '3.22.1' }"),
+    ("        jniLibs { useLegacyPackaging false }",
+     "        jniLibs { useLegacyPackaging = false }"),
+    ("     lint { abortOnError false; checkReleaseBuilds false }",
+     "     lint { abortOnError = false; checkReleaseBuilds = false }"),
+]
+for old, new in gradle_edits:
+    replace_once("android/app/build.gradle", old, new)
+
+# Avoid Task.project access inside task actions (Gradle 10/configuration-cache
+# warning). File.deleteDir has the same recursive-delete behavior for these
+# generated output directories and does not consult Task.project.
+gradle = ROOT / "android/app/build.gradle"
+source = gradle.read_text(encoding="utf-8")
+old = "            project.delete(o); o.mkdirs()"
+if source.count(old) != 2:
+    raise SystemExit(f"Expected exactly two generated-directory cleanup anchors in {gradle}, found {source.count(old)}; refusing to patch")
+source = source.replace(old, "            o.deleteDir(); o.mkdirs()")
+gradle.write_text(source, encoding="utf-8")
+if "project.delete(o)" in gradle.read_text(encoding="utf-8"):
+    raise SystemExit("Gradle task cleanup patch verification failed")
+
+print("Applied and verified 8 compiler/manifest/backtrace cleanups plus Gradle modernization.")
