@@ -36,7 +36,9 @@ a810_mem_decision a810_mem_govern(const a810_mem_sample *s,
             d.state = A810_MEM_CRITICAL;
         } else if (s->android_low_memory_threshold_bytes &&
                    s->system_available_bytes <=
-                       s->android_low_memory_threshold_bytes + reserve) {
+                       (UINT64_MAX - s->android_low_memory_threshold_bytes < reserve
+                            ? UINT64_MAX
+                            : s->android_low_memory_threshold_bytes + reserve)) {
             d.state = A810_MEM_PRESSURE;
         } else if (system_headroom < (512ULL * A810_MIB)) {
             d.state = A810_MEM_CONSERVATIVE;
@@ -62,6 +64,14 @@ a810_mem_decision a810_mem_govern(const a810_mem_sample *s,
         d.gpu_headroom_bytes = 0;
         if (d.state < A810_MEM_CONSERVATIVE)
             d.state = A810_MEM_CONSERVATIVE;
+    }
+    if (s->vulkan_budget_valid && d.gpu_headroom_bytes == 0 &&
+        d.state < A810_MEM_CRITICAL) {
+        d.state = A810_MEM_PRESSURE;
+    } else if (s->vulkan_budget_valid &&
+               d.gpu_headroom_bytes < 256ULL * A810_MIB &&
+               d.state < A810_MEM_PRESSURE) {
+        d.state = A810_MEM_PRESSURE;
     }
 
     d.stop_optional_allocations = d.state >= A810_MEM_PRESSURE;
