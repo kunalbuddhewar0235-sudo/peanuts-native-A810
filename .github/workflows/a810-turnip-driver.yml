@@ -50,7 +50,7 @@ jobs:
         with:
           name: peanuts-native-a810-turnip-experimental
           path: |
-            peanuts-a810-turnip-experimental.zip
-            peanuts-a810-turnip-sha256.txt
+            ${{ runner.temp }}/peanuts-a810-turnip-experimental.zip
+            ${{ runner.temp }}/peanuts-a810-turnip-sha256.txt
           if-no-files-found: error
           retention-days: 14
