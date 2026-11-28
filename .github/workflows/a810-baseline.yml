@@ -36,11 +36,11 @@ jobs:
           python3 device/a810/apply-profile-overrides.py
           grep -F $'recommend\tdriver.id=8\toption.DM_LM3_FIXED_RES=on' upstream/dm/games/0100DCA0064A6000/game.tsv
 
-      - name: Test XCI container parsing (synthetic game-card fixtures)
+      - name: Build and test native dump importer (XCI, NSP, NCZ and runtime reader)
         run: |
-          cmake -S upstream/dm/peanuts/import -B "$RUNNER_TEMP/a810-xci-test" -DCMAKE_BUILD_TYPE=Release
-          cmake --build "$RUNNER_TEMP/a810-xci-test" --target xci_test --parallel 2
-          ctest --test-dir "$RUNNER_TEMP/a810-xci-test" -R xci_test --output-on-failure
+          cmake -S upstream/dm/peanuts/import -B "$RUNNER_TEMP/a810-import-tests" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/a810-import-tests" --parallel 2
+          ctest --test-dir "$RUNNER_TEMP/a810-import-tests" --output-on-failure
 
       - name: Test adaptive Vulkan texture-cache policy
         run: |
