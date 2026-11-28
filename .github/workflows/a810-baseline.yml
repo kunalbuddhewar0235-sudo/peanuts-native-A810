@@ -102,6 +102,21 @@ jobs:
           test -x "$RUNNER_TEMP/a810-packer/stage/python/bin/nxpack_worker"
           test -f "$RUNNER_TEMP/a810-packer/stage/python/lib/python3.14/lib-dynload/_nxyaz0.cpython-314-aarch64-linux-android.so"
 
+      - name: Enable precise Java deprecation diagnostics
+        working-directory: upstream/android/app
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('build.gradle')
+          s = p.read_text()
+          old = "        targetCompatibility JavaVersion.VERSION_17\\n    }"
+          new = "        targetCompatibility JavaVersion.VERSION_17\\n        options.compilerArgs += ['-Xlint:deprecation']\\n    }"
+          if s.count(old) != 1:
+              raise SystemExit(f'Expected one Java 17 compileOptions anchor, found {s.count(old)}')
+          p.write_text(s.replace(old, new, 1))
+          print('Enabled -Xlint:deprecation to identify exact Java call sites.')
+          PY
+
       - name: Build the all-profile generic-host test APK
         working-directory: upstream/android/app
         run: |
@@ -132,6 +147,15 @@ jobs:
             }
           done
           "$APKSIGNER" verify --verbose "$APK"
+
+      - name: Upload Gradle diagnostics report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: peanuts-native-a810-gradle-diagnostics
+          path: upstream/android/app/build/reports/problems/problems-report.html
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Upload A810 test APK
         uses: actions/upload-artifact@v6
