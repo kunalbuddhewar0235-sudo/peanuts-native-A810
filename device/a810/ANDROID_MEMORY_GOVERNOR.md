@@ -1,6 +1,6 @@
 # Android Memory Governor — Stability Design (Adreno 810)
 
-Status: design and acceptance criteria only. This document does not claim that runtime enforcement is implemented.
+Status: policy-core prototype added; Android/runtime integration and enforcement are not implemented. The 4 GiB value is a policy ceiling, not a reserved allocation.
 
 ## Goal
 
@@ -35,13 +35,14 @@ Each sample must carry a timestamp and validity flag. Missing/stale signals must
 Compute independent limits for (a) process working set, (b) Vulkan heap allocations, and (c) reclaimable caches. Never add these limits together as if they were separate pools of physical RAM.
 
 - Establish a configurable Android safety reserve from measured device data. The reserve is a floor for the system, not a promise that Android will never use more.
-- Derive the runtime's soft budget from current system headroom after the reserve, then clamp it by the process policy and the Vulkan heap budget where available.
+- The current C policy prototype computes a process limit as current process bytes plus measured system headroom above the configured reserve, clamped to 4 GiB. This is advisory until wired to every relevant allocation boundary.
+- The current prototype enters PRESSURE when valid Vulkan heap headroom falls below 256 MiB; this threshold is provisional and must be validated against target-device telemetry.
 - Keep a separate emergency margin; stop speculative/pre-warming allocations before reaching it.
 - Recompute on memory-pressure callbacks and periodically at safe points. Avoid frequent oscillation with hysteresis and minimum dwell time.
 - If `lowMemory` is true, available memory falls below Android's reported threshold plus the safety margin, or Vulkan heap budget is nearly exhausted: enter PRESSURE mode immediately.
 - If telemetry is invalid, stale, or inconsistent: enter CONSERVATIVE mode.
 
-No numeric reserve or allocation ceiling is hard-coded by this design. Choose values only after collecting idle-system and game-load measurements on the target phone.
+The process ceiling is fixed at 4 GiB by the requested policy. The Android reserve is supplied by the future telemetry/configuration layer and is not yet calibrated. The prototype uses provisional 512 MiB and 1 GiB hysteresis thresholds plus a 256 MiB Vulkan-headroom warning; tune these only after idle and game-load measurements on the target phone.
 
 ## Pressure states and actions
 
@@ -93,7 +94,7 @@ Pass criteria:
 ## Required implementation sequence
 
 1. Add telemetry and structured diagnostics only; verify readings against Android system tools on the phone.
-2. Add a pure policy/state-machine module with host-side unit tests and synthetic telemetry cases.
+2. Add a pure policy/state-machine module with host-side unit tests and synthetic telemetry cases. (Prototype code and a CI test workflow are now present.)
 3. Integrate Android trim-memory and lifecycle signals without doing heavy work on callback threads.
 4. Add bounded cache controls and fence-safe deferred reclamation.
 5. Add allocation-failure handling and pressure-state diagnostics.
