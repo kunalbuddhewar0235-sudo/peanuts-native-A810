@@ -1,0 +1,56 @@
+name: Build optional A810 Turnip driver ZIP
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/a810-turnip-driver.yml"
+      - "device/a810/build-turnip-a810.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a810-turnip-driver-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Adreno 810 Turnip (experimental)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Check out pinned build recipe
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Install Mesa Android build dependencies
+        run: |
+          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get update
+          sudo apt-get install -y build-essential flex bison glslang-tools \
+            python3-pip python3-setuptools ninja-build git patchelf unzip curl zip \
+            ccache clang lld pkg-config
+          sudo apt-get build-dep -y mesa
+
+      - name: Install pinned Meson and Python build modules
+        run: |
+          python3 -m pip install --break-system-packages "meson>=1.7,<1.8" mako pyyaml
+          meson --version
+          ninja --version
+
+      - name: Build Android ARM64 KGSL Turnip driver
+        run: |
+          bash device/a810/build-turnip-a810.sh
+
+      - name: Upload installable Peanuts GPU driver package
+        uses: actions/upload-artifact@v6
+        with:
+          name: peanuts-native-a810-turnip-experimental
+          path: |
+            peanuts-a810-turnip-experimental.zip
+            peanuts-a810-turnip-sha256.txt
+          if-no-files-found: error
+          retention-days: 14
