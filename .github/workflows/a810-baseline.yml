@@ -34,10 +34,20 @@ jobs:
       - name: Apply reviewed Android API deprecation cleanups
         run: python3 device/a810/apply-android-api-cleanups.py
 
-      - name: Apply and verify A810 graphics profile overrides
+      - name: Apply and verify A810 graphics profile overrides for all Switch 1 titles
         run: |
           python3 device/a810/apply-profile-overrides.py
-          grep -Fx 
+          python3 - <<'PY'
+          from pathlib import Path
+          profiles = sorted(Path("upstream/dm/games").glob("*/game.tsv"))
+          assert profiles, "no original-Switch game profiles found"
+          for profile in profiles:
+              rows = profile.read_text(encoding="utf-8").splitlines()
+              for key in ("low_ram_place_part_mb", "low_ram_img_cache_max_mb"):
+                  found = [line for line in rows if line.split("\\t", 1)[0] == key]
+                  assert len(found) == 1, f"{profile}: expected one {key}, got {found}"
+          print(f"Verified A810 low-RAM policy in all {len(profiles)} game profiles.")
+          PY
 
       - name: Build and test native dump importer (XCI, NSP, NCZ and runtime reader)
         run: |
