@@ -8,11 +8,21 @@ a810_mem_decision a810_mem_govern(const a810_mem_sample *s,
     uint64_t reserve, system_headroom, dynamic_limit;
 
     if (!s) {
+        /* No sample means no trustworthy headroom. Fail closed consistently:
+         * reject growth and request every safe cache-trim/defer action. */
         d.state = A810_MEM_CONSERVATIVE;
+        d.process_limit_bytes = 0;
+        d.gpu_headroom_bytes = 0;
         d.stop_optional_allocations = true;
+        d.trim_cpu_caches = true;
+        d.trim_gpu_caches = true;
         d.defer_nonessential_work = true;
         return d;
     }
+
+    /* An invalid enum must not weaken the pressure policy. */
+    if (previous_state < A810_MEM_NORMAL || previous_state > A810_MEM_CRITICAL)
+        previous_state = A810_MEM_CRITICAL;
 
     reserve = s->configured_android_reserve_bytes;
     if (!s->system_memory_valid || !s->process_memory_valid || reserve == 0) {
