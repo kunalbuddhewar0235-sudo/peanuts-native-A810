@@ -35,7 +35,7 @@ The **A810 Android baseline APK** workflow builds a debuggable test app from the
 
 The APK is a baseline diagnostic build, not a claim that every game works on this device. The self-test needs no game dump, keys or firmware.
 
-The CI gate currently runs six native importer tests (including the XCI parser test), Vulkan texture-cache and Qualcomm shared-memory safety tests, Android API 31 and log-digest regressions, builds the on-device packer/shader translator, then builds and signature-verifies the ARM64 APK. These checks do not exercise launching a retail XCI in the Android UI or prove game compatibility; validate those separately on the phone.
+The CI gate currently runs six native importer tests (including the XCI parser test), Vulkan texture-cache, low-RAM profile and Qualcomm shared-memory safety tests, Android API 31 and log-digest regressions, builds the on-device packer/shader translator, then builds and signature-verifies the ARM64 APK. These checks do not exercise launching a retail XCI in the Android UI or prove game compatibility; validate those separately on the phone.
 
 ## Device target and constraints
 
