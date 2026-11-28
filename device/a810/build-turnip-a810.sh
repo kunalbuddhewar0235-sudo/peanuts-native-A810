@@ -94,7 +94,10 @@ ninja -C build-android-aarch64 -j2 install
 
 LIB="$OUT/lib/libvulkan_freedreno.so"
 test -s "$LIB"
-"$TOOLBIN/llvm-readelf" -h "$LIB" | grep -E 'Class:.*ELF64|Machine:.*AArch64'
+ELF_HEADER="$("$TOOLBIN/llvm-readelf" -h "$LIB")"
+grep -q 'Class:.*ELF64' <<< "$ELF_HEADER"
+grep -q 'Type:.*DYN' <<< "$ELF_HEADER"
+grep -q 'Machine:.*AArch64' <<< "$ELF_HEADER"
 
 PKG="$ROOT/peanuts-a810-turnip-experimental.zip"
 PKGDIR="$WORK/package"
@@ -132,5 +135,33 @@ INFO
 rm -f "$PKG"
 (cd "$PKGDIR" && zip -q -9 "$PKG" *)
 unzip -t "$PKG"
+python3 - "$PKG" "$BUILD_TAG" <<'PY'
+import json, pathlib, sys, zipfile
+
+package = pathlib.Path(sys.argv[1])
+expected_version = sys.argv[2]
+with zipfile.ZipFile(package) as archive:
+    names = archive.namelist()
+    if len(names) != len(set(names)):
+        raise SystemExit("duplicate ZIP entries")
+    if any(pathlib.PurePosixPath(n).name != n for n in names):
+        raise SystemExit("driver ZIP must contain flat files only")
+    required = {"meta.json", "BUILD-INFO.txt", "LICENSE-MESA.rst", "libvulkan_freedreno.so"}
+    missing = required.difference(names)
+    if missing:
+        raise SystemExit("driver ZIP missing: " + ", ".join(sorted(missing)))
+    meta = json.loads(archive.read("meta.json"))
+    library = meta.get("libraryName", "")
+    if not library or pathlib.PurePosixPath(library).name != library or library not in names:
+        raise SystemExit("meta.json libraryName does not name a flat file in the ZIP")
+    if meta.get("driverVersion") != expected_version:
+        raise SystemExit("meta.json driverVersion does not match pinned build")
+    elf = archive.read(library)
+    if len(elf) < 64 or elf[:4] != b"\\x7fELF" or elf[4] != 2 or elf[5] != 1:
+        raise SystemExit("driver library is not a little-endian ELF64 file")
+    if int.from_bytes(elf[18:20], "little") != 183:
+        raise SystemExit("driver library is not ELF AArch64")
+print("Driver ZIP metadata, flat layout, and ELF ABI checks passed.")
+PY
 sha256sum "$PKG" | tee "$ROOT/peanuts-a810-turnip-sha256.txt"
 printf 'Built package: %s\n' "$PKG"
