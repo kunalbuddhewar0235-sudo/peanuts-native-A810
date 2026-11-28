@@ -26,7 +26,7 @@ concurrency:
 jobs:
   build:
     name: Build Adreno 810 Turnip (experimental)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 180
     steps:
       - name: Check out pinned build recipe
@@ -50,7 +50,16 @@ jobs:
 
       - name: Install Mesa Android build dependencies
         run: |
-          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          # Enable source packages on both Ubuntu 22.04 (traditional sources.list)
+          # and Ubuntu 24.04+ (deb822 .sources) so apt-get build-dep works.
+          if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
+            sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          elif [[ -f /etc/apt/sources.list ]]; then
+            sudo awk '/^deb / { sub(/^deb /, "deb-src "); print }' /etc/apt/sources.list | sudo tee /etc/apt/sources.list.d/ubuntu-src.list >/dev/null
+          else
+            echo "Could not locate Ubuntu APT sources configuration" >&2
+            exit 1
+          fi
           sudo apt-get update
           sudo apt-get install -y build-essential flex bison glslang-tools \
             python3-pip python3-setuptools ninja-build git patchelf unzip curl zip \
