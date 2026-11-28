@@ -1,0 +1,14 @@
+diff --git a/dm/gfx/vk_android/vka_readiness.c b/dm/gfx/vk_android/vka_readiness.c
+index 0000000..0000000 100644
+--- a/dm/gfx/vk_android/vka_readiness.c
++++ b/dm/gfx/vk_android/vka_readiness.c
+@@ -191,9 +191,10 @@
+     }
+     const VkPhysicalDeviceLimits *L = &p.limits;
+-    put(&o, "limit.maxComputeSharedMemorySize=%u\nlimit.maxImageDimension2D=%u\nlimit.maxImageArrayLayers=%u\nlimit.maxStorageBufferRange=%u\n"
++    put(&o, "limit.minStorageBufferOffsetAlignment=%llu\nlimit.maxComputeSharedMemorySize=%u\nlimit.maxImageDimension2D=%u\nlimit.maxImageArrayLayers=%u\nlimit.maxStorageBufferRange=%u\n"
+             "limit.maxPerStageDescriptorSampledImages=%u\nlimit.maxPerStageDescriptorStorageImages=%u\nlimit.maxBoundDescriptorSets=%u\nlimit.maxMemoryAllocationCount=%u\n"
+             "limit.sparseAddressSpaceMiB=%llu\n",
+-        L->maxComputeSharedMemorySize, L->maxImageDimension2D, L->maxImageArrayLayers, L->maxStorageBufferRange, L->maxPerStageDescriptorSampledImages,
++        (unsigned long long)L->minStorageBufferOffsetAlignment, L->maxComputeSharedMemorySize, L->maxImageDimension2D, L->maxImageArrayLayers, L->maxStorageBufferRange, L->maxPerStageDescriptorSampledImages,
+         L->maxPerStageDescriptorStorageImages, L->maxBoundDescriptorSets, L->maxMemoryAllocationCount, (unsigned long long)(L->sparseAddressSpaceSize >> 20));
