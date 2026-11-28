@@ -30,7 +30,7 @@ The **A810 Android baseline APK** workflow builds a debuggable test app from the
 1. Open this repository's **Actions** tab.
 2. Select **A810 Android baseline APK** and run it, or wait for the automatic run after a workflow update is merged.
 3. Open the completed run and download the `peanuts-native-a810-test-apk` artifact.
-4. Install the APK on the phone. It is a test build with its own app ID (`dev.nxnative.android.a810`), so it can sit beside another installation.
+4. Install the APK on the phone. It is a test build with its own app ID (`dev.nxnative.android.peanuts`), so it can sit beside another installation.
 5. Run **Graphics self-test** before loading a game. Share the resulting `selftest-*.log` using the app's Share log action.
 
 The APK is a baseline diagnostic build, not a claim that every game works on this device. The self-test needs no game dump, keys or firmware.

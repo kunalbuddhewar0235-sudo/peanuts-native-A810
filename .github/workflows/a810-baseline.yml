@@ -44,6 +44,9 @@ jobs:
         with:
           python-version: "3.14"
 
+      - name: Install optional font asset builder
+        run: python -m pip install fonttools
+
       - name: Configure Android SDK and install pinned build tools
         run: |
           SDK_ROOT="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
@@ -69,19 +72,19 @@ jobs:
         working-directory: upstream/android/app
         run: |
           ./gradlew --no-daemon \
-            -PnxApp=a810 \
+            -PnxApp=peanuts \
             -PnxGenericHost=true \
             -PnxPackStage="$RUNNER_TEMP/a810-packer/stage" \
             -PnxLsfg=false \
             apk
-          test -s out/nxnative-android-a810.apk
-          shasum -a 256 out/nxnative-android-a810.apk | tee "$RUNNER_TEMP/a810-apk-sha256.txt"
+          test -s out/nxnative-android-peanuts.apk
+          shasum -a 256 out/nxnative-android-peanuts.apk | tee "$RUNNER_TEMP/a810-apk-sha256.txt"
 
       - name: Upload A810 test APK
         uses: actions/upload-artifact@v4
         with:
           name: peanuts-native-a810-test-apk
-          path: upstream/android/app/out/nxnative-android-a810.apk
+          path: upstream/android/app/out/nxnative-android-peanuts.apk
           if-no-files-found: error
           retention-days: 7
 
