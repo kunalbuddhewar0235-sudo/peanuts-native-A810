@@ -16,65 +16,17 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Import upstream source snapshot
+      - name: Copy upstream source into this repository
         env:
           UPSTREAM_REF: ${{ inputs.upstream_ref }}
         run: |
           set -euo pipefail
           git clone --depth 1 --branch "$UPSTREAM_REF" https://github.com/igawa6/peanuts-native.git /tmp/upstream
-          rm -rf ./*
+          # Keep this workflow, the device profile, and Git history.
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github ! -name device -exec rm -rf {} +
           cp -a /tmp/upstream/. .
-          rm -rf .git
-          # Preserve this import workflow and device-specific project notes.
-          mkdir -p .github/workflows device/a810
-          cat > .github/workflows/import-upstream.yml <<'EOF'
-          name: Import upstream source
-          on:
-            workflow_dispatch:
-              inputs:
-                upstream_ref:
-                  description: Upstream branch or tag to import
-                  required: true
-                  default: main
-          permissions:
-            contents: write
-          jobs:
-            import:
-              runs-on: ubuntu-latest
-              steps:
-                - name: Check out this project
-                  uses: actions/checkout@v4
-                  with:
-                    fetch-depth: 0
-                - name: Import upstream source snapshot
-                  env:
-                    UPSTREAM_REF: ${{ inputs.upstream_ref }}
-                  run: |
-                    set -euo pipefail
-                    git clone --depth 1 --branch "$UPSTREAM_REF" https://github.com/igawa6/peanuts-native.git /tmp/upstream
-                    find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-                    cp -a /tmp/upstream/. .
-                    rm -rf .git
-                    mkdir -p .github/workflows device/a810
-                    cp /tmp/upstream/.github/workflows/import-upstream.yml .github/workflows/import-upstream.yml 2>/dev/null || true
-                    git init -b main
-                    git config user.name "github-actions[bot]"
-                    git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-                    git add -A
-                    git commit -m "Import upstream Peanuts Native source at $UPSTREAM_REF"
-                    git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-                    git push --force origin HEAD:main
-                env:
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Commit imported source
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          git init -b main
+          git add -A
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
           git commit -m "Import upstream Peanuts Native source at $UPSTREAM_REF"
-          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git push --force origin HEAD:main
+          git push origin HEAD:main
