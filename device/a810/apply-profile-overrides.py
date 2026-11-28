@@ -6,7 +6,7 @@ stops instead of silently producing an APK without the intended override.
 """
 from pathlib import Path
 
-PROFILE = Path("upstream/dm/games/0100DCA0064A6000/game.tsv")
+PROFILE = Path("upstream/peanuts/dm/games/0100DCA0064A6000/game.tsv")
 ANCHOR = "recommend\tdriver.id=18\toption.DM_LM3_FIXED_RES=on"
 OVERRIDE = "recommend\tdriver.id=8\toption.DM_LM3_FIXED_RES=on"
 
