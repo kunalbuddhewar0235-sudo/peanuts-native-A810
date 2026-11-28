@@ -2,7 +2,7 @@ diff --git a/dm/gfx/vk_android/vka_readiness.c b/dm/gfx/vk_android/vka_readiness
 index 0000000..0000000 100644
 --- a/dm/gfx/vk_android/vka_readiness.c
 +++ b/dm/gfx/vk_android/vka_readiness.c
-@@ -181,9 +181,10 @@
+@@ -180,9 +180,10 @@
      }
      const VkPhysicalDeviceLimits *L = &p.limits;
 -    put(&o, "limit.maxComputeSharedMemorySize=%u\nlimit.maxImageDimension2D=%u\nlimit.maxImageArrayLayers=%u\nlimit.maxStorageBufferRange=%u\n"
