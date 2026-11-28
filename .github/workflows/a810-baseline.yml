@@ -113,7 +113,7 @@ jobs:
           "$AAPT" dump badging "$APK" | grep -F "sdkVersion:'31'"
           ZIP_LIST="$(unzip -Z1 "$APK")"
           for lib in libnxhost.so libnxlaunch.so libnxpack.so libpython3.14.so libdmsh_xlate.so libSPIRV-Tools-shared.so libzbicdec.so libcra.so; do
-            printf '%s\\n' "$ZIP_LIST" | grep -Fxq "lib/arm64-v8a/$lib" || {
+            printf '%s\n' "$ZIP_LIST" | grep -Fxq "lib/arm64-v8a/$lib" || {
               echo "Missing ARM64 native library: $lib" >&2
               exit 1
             }
