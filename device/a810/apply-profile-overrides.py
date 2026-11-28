@@ -23,6 +23,11 @@ if ANCHOR not in text:
 
 for override in OVERRIDES:
     key = override.split("\t", 1)[0]
+    if key == "recommend":
+        if override not in text:
+            text = text.replace(ANCHOR, ANCHOR + "\n" + override, 1)
+            PROFILE.write_text(text, encoding="utf-8")
+        continue
     existing = [line for line in text.splitlines() if line.split("\t", 1)[0] == key]
     if existing and existing != [override]:
         raise SystemExit(f"Conflicting upstream value for {key}: {existing}")
