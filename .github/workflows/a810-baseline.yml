@@ -7,6 +7,12 @@ on:
       - ".github/workflows/a810-baseline.yml"
       - "upstream"
       - "device/a810/**"
+  pull_request:
+    paths:
+      - ".github/workflows/a810-baseline.yml"
+      - "patches/**"
+      - "upstream"
+      - "device/a810/**"
   workflow_dispatch:
 
 permissions:
