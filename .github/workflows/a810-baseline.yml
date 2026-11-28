@@ -73,6 +73,8 @@ jobs:
         run: |
           ./gradlew --no-daemon \
             -PnxApp=peanuts \
+            -PnxAppId=a810 \
+            -PnxLabel="Peanuts Native A810 Test" \
             -PnxGenericHost=true \
             -PnxPackStage="$RUNNER_TEMP/a810-packer/stage" \
             -PnxLsfg=false \
