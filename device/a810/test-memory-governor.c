@@ -21,7 +21,7 @@ int main(void) {
 
     s.system_available_bytes = 700 * A810_MIB;
     d = a810_mem_govern(&s, A810_MEM_NORMAL);
-    assert(d.state == A810_MEM_PRESSURE);
+    assert(d.state == A810_MEM_CRITICAL);
     assert(d.stop_optional_allocations);
 
     s.system_available_bytes = 3 * A810_GIB;
@@ -31,6 +31,13 @@ int main(void) {
     d = a810_mem_govern(&s, A810_MEM_NORMAL);
     assert(d.state == A810_MEM_CONSERVATIVE);
     assert(d.gpu_headroom_bytes == 0);
+
+    s.vulkan_budget_valid = true;
+    s.vulkan_heap_budget_bytes = 2 * A810_GIB;
+    s.vulkan_heap_usage_bytes = 2 * A810_GIB;
+    d = a810_mem_govern(&s, A810_MEM_NORMAL);
+    assert(d.state == A810_MEM_PRESSURE);
+    assert(d.trim_gpu_caches);
 
     puts("A810 memory governor policy tests passed");
     return 0;
