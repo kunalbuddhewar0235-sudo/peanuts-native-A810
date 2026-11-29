@@ -144,7 +144,7 @@ jobs:
         run: python3 device/a810/fix-nsp-test-profile.py
 
       - name: Test NVN runtime-call audit parser
-        run: python3 -m unittest device/a810/test-nvn-call-audit.py -v
+        run: python3 device/a810/test-nvn-call-audit.py
 
       - name: Test universal Switch 1 graphics and content compatibility
         working-directory: upstream
