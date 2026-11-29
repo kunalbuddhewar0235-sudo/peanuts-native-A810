@@ -15,14 +15,6 @@ BUILD_TAG="peanuts-a810-${MESA_COMMIT:0:7}"
 mkdir -p "$WORK" "$OUT"
 cd "$WORK"
 
-# Mesa A8XX invokes glslangValidator with --no-link (introduced in 13.1.0).
-# Fail early with a clear diagnostic if CI resolves an older system binary.
-if ! glslangValidator --help 2>&1 | grep -q -- "--no-link"; then
-  echo "glslangValidator >= 13.1.0 with --no-link support is required" >&2
-  glslangValidator --version >&2 || true
-  exit 1
-fi
-
 if [[ ! -d "$NDK" ]]; then
   curl -fL --retry 3 "https://dl.google.com/android/repository/android-ndk-r29-linux.zip" -o "$NDK_ZIP"
   unzip -q "$NDK_ZIP"
