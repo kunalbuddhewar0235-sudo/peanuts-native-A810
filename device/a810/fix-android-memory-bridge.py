@@ -49,9 +49,10 @@ if "Java_dev_nxnative_android_Native_nativeMemorySample" not in source:
     raise SystemExit("JNI memorySample export is missing or has an unexpected name")
 if "Java_dev_nxnative_android_Native_memorySample" in source:
     raise SystemExit("unexpected JNI export name would not match Native.nativeMemorySample")
-if "Native.memorySample(mi.availMem" not in (
-    UP / "android/app/src/main/java/dev/nxnative/android/NxApp.java"
-).read_text(encoding="utf-8"):
+nxapp = (UP / "android/app/src/main/java/dev/nxnative/android/NxApp.java").read_text(encoding="utf-8")
+if "Native.memorySample(mi.availMem" not in nxapp:
     raise SystemExit("NxApp does not publish the expected memory telemetry call")
+if "process.lastTrimLevel" not in nxapp or "process.trimMemoryLevel" in nxapp:
+    raise SystemExit("NxApp must use Android RunningAppProcessInfo.lastTrimLevel")
 
-print("Android memory bridge verified: launcher-safe wrapper, post-load first sample, and matching JNI symbol.")
+print("Android memory bridge verified: launcher-safe wrapper, post-load first sample, valid Android trim field, and matching JNI symbol.")
