@@ -429,11 +429,6 @@ replace_once(runtime,
          V.mem_budget ? "enabled" : "unavailable (texture-cache fallback)");
 ''')
 
-# The runtime overlay was copied before this script ran; refresh its build-tree copies after
-# adding Android telemetry and the heap-budget admission check.
-(UP / "dm/gfx/vk_android/a810_runtime_vk_memory.h").write_text(read(runtime), encoding="utf-8")
-(UP / "dm/gfx/vk_android/a810_runtime_memory_policy.h").write_text(read(policy), encoding="utf-8")
-
 # Extend pure policy tests with the per-heap budget admission check.
 policy = ROOT / "device/a810/runtime-memory-policy.h"
 replace_once(policy,
@@ -464,5 +459,10 @@ replace_once(test,
     assert(a810_runtime_mem_heap_can_admit(2*GiB,1900*MiB,64*MiB,128*MiB) == A810_MEM_ADMIT_GPU_BUDGET);
     assert(a810_runtime_mem_heap_can_admit(0,0,0,1) == A810_MEM_ADMIT_GPU_BUDGET);
 ''')
+
+# The runtime overlay was copied before this script ran; refresh its build-tree copies after
+# adding Android telemetry and the heap-budget admission check.
+(UP / "dm/gfx/vk_android/a810_runtime_vk_memory.h").write_text(read(runtime), encoding="utf-8")
+(UP / "dm/gfx/vk_android/a810_runtime_memory_policy.h").write_text(read(policy), encoding="utf-8")
 
 print("Integrated Android ActivityManager/PSS/trim JNI telemetry, Vulkan heap-budget admission, and render-thread fence-aware cache pressure.")
