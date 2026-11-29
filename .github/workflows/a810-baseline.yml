@@ -132,6 +132,13 @@ jobs:
             -o "$RUNNER_TEMP/test-a810-drs"
           "$RUNNER_TEMP/test-a810-drs"
 
+      - name: Test A810 low-latency Vulkan submit policy
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -I device/a810 \
+            device/a810/a810_submit_policy.c device/a810/test-a810-submit-policy.c \
+            -o "$RUNNER_TEMP/test-a810-submit-policy"
+          "$RUNNER_TEMP/test-a810-submit-policy"
+
       - name: Set up Java 17
         uses: actions/setup-java@v5
         with:
