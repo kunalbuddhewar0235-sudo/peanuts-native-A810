@@ -6,6 +6,8 @@ on:
       - "device/a810/memory_governor.c"
       - "device/a810/memory_governor.h"
       - "device/a810/test-memory-governor.c"
+      - "device/a810/test-runtime-memory-policy.c"
+      - "device/a810/runtime-memory-policy.h"
       - ".github/workflows/a810-memory-governor.yml"
   push:
     branches: [main]
@@ -33,3 +35,9 @@ jobs:
             -o /tmp/a810-memory-governor-test
       - name: Run policy tests
         run: /tmp/a810-memory-governor-test
+      - name: Compile and run runtime Vulkan admission policy tests
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic \
+            device/a810/test-runtime-memory-policy.c \
+            -o /tmp/a810-runtime-memory-policy-test
+          /tmp/a810-runtime-memory-policy-test
