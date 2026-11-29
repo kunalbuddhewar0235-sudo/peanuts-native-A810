@@ -43,8 +43,9 @@ typedef struct {
  * Pure policy function. The caller supplies fresh telemetry and owns all
  * Android/Vulkan collection and fence-safe resource reclamation.
  *
- * The 4 GiB value is a hard ceiling for the whole process, not a reservation.
- * GPU heap accounting remains independent of process RAM accounting.
+ * The 4 GiB process ceiling is enforced by the Vulkan dispatch governor using
+ * a conservative combined PSS/RSS + tracked VkDeviceMemory commitment estimate.
+ * Per-heap Vulkan budget checks remain an additional driver-reported constraint.
  */
 a810_mem_decision a810_mem_govern(const a810_mem_sample *sample,
                                   a810_mem_state previous_state);
