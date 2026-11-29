@@ -1,6 +1,6 @@
 #ifndef A810_RUNTIME_VK_MEMORY_H
 #define A810_RUNTIME_VK_MEMORY_H
-#include "runtime-memory-policy.h"
+#include "a810_runtime_memory_policy.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
