@@ -473,7 +473,8 @@ if "a810_runtime_mem_heap_can_admit" not in s:
 
 test = ROOT / "device/a810/test-runtime-memory-policy.c"
 replace_once(test,
-'''    assert(a810_runtime_mem_can_admit(2*GiB,1,3*GiB,1,2*GiB,0,1,0,1*GiB) == A810_MEM_ADMIT_OK);
+'''    assert(a810_runtime_mem_can_admit(3*GiB,1,3*GiB,1,2*GiB,0,128*MiB,
+                                      cap,cap,reserve) == A810_MEM_ADMIT_OK);
 ''',
 '''    assert(a810_runtime_mem_can_admit(2*GiB,1,3*GiB,1,2*GiB,0,1,0,1*GiB) == A810_MEM_ADMIT_OK);
     assert(a810_runtime_mem_heap_can_admit(2*GiB,1*GiB,256*MiB,128*MiB) == A810_MEM_ADMIT_OK);
