@@ -7,6 +7,7 @@ on:
       - "device/a810/build-turnip-a810.sh"
       - "device/a810/TurnipPackageInstallSmokeTest.java"
       - "device/a810/test-turnip-app-contract.py"
+      - "device/a810/**"
   push:
     branches: [main, a810/android-memory-governor-design]
     paths:
@@ -14,6 +15,7 @@ on:
       - "device/a810/build-turnip-a810.sh"
       - "device/a810/TurnipPackageInstallSmokeTest.java"
       - "device/a810/test-turnip-app-contract.py"
+      - "device/a810/**"
   workflow_dispatch:
 
 permissions:
