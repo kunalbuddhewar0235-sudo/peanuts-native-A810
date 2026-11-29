@@ -141,6 +141,7 @@ jobs:
 
       - name: Integrate live DRS feedback and Vulkan image-backing ledger
         run: |
+          python3 -m py_compile device/a810/apply-live-runtime-governors.py
           python3 device/a810/apply-live-runtime-governors.py
           grep -q 'A810 DRS:' upstream/dm/gfx/vk_android/vka_exec.c
           grep -q 'a810_image_ledger_add' upstream/dm/gfx/vk_android/vka_imgmem.c
