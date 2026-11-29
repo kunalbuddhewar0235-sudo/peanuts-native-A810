@@ -1,8 +1,14 @@
 name: A810 Android baseline APK
+# A810 memory-governor validation and APK packaging pipeline.
 
 on:
+  pull_request:
+    paths:
+      - ".github/workflows/a810-baseline.yml"
+      - "upstream"
+      - "device/a810/**"
   push:
-    branches: [main]
+    branches: [main, a810/android-memory-governor-design]
     paths:
       - ".github/workflows/a810-baseline.yml"
       - "upstream"
@@ -51,6 +57,32 @@ jobs:
                   assert len(found) == 1, f"{profile}: expected one {key}, got {found}"
           print(f"Verified A810 low-RAM policy in all {len(profiles)} game profiles.")
           PY
+
+      - name: Integrate and test process-aware A810 texture-cache governor
+        run: |
+          python3 device/a810/apply-process-cache-governor.py
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            device/a810/test-process-cache-cap.c \
+            -o "$RUNNER_TEMP/test-process-cache-cap"
+          "$RUNNER_TEMP/test-process-cache-cap"
+
+      - name: Integrate and test process-wide Vulkan allocation governor
+        run: |
+          python3 device/a810/apply-runtime-memory-governor.py
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            -I device/a810 device/a810/test-runtime-memory-policy.c \
+            -o "$RUNNER_TEMP/test-runtime-memory-policy"
+          "$RUNNER_TEMP/test-runtime-memory-policy"
+
+      - name: Integrate Android ActivityManager, PSS, trim callbacks and Vulkan heap admission
+        run: |
+          python3 device/a810/apply-android-runtime-memory.py
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            -I device/a810 device/a810/test-runtime-memory-policy.c \
+            -o "$RUNNER_TEMP/test-runtime-memory-policy-android"
+          "$RUNNER_TEMP/test-runtime-memory-policy-android"
+      - name: Verify Java-to-native Android memory telemetry bridge
+        run: python3 device/a810/fix-android-memory-bridge.py
 
       - name: Build and test native dump importer (XCI, NSP, NCZ and runtime reader)
         run: |

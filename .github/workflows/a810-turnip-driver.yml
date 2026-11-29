@@ -1,8 +1,17 @@
 name: Build optional A810 Turnip driver ZIP
+# The host APK enforces the unified process + VkDeviceMemory cap; this job validates the driver's reported heap-budget interface.
+# Keep this workflow path-triggered so the isolated Meson build is rerun after runtime-contract changes.
+# Latest attempt includes the host-side unified-budget Vulkan admission contract.
 
 on:
+  pull_request:
+    paths:
+      - ".github/workflows/a810-turnip-driver.yml"
+      - "device/a810/build-turnip-a810.sh"
+      - "device/a810/TurnipPackageInstallSmokeTest.java"
+      - "device/a810/test-turnip-app-contract.py"
   push:
-    branches: [main]
+    branches: [main, a810/android-memory-governor-design]
     paths:
       - ".github/workflows/a810-turnip-driver.yml"
       - "device/a810/build-turnip-a810.sh"
@@ -20,7 +29,7 @@ concurrency:
 jobs:
   build:
     name: Build Adreno 810 Turnip (experimental)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 180
     steps:
       - name: Check out pinned build recipe
@@ -44,17 +53,43 @@ jobs:
 
       - name: Install Mesa Android build dependencies
         run: |
-          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          # Enable source packages on both Ubuntu 22.04 (traditional sources.list)
+          # and Ubuntu 24.04+ (deb822 .sources) so apt-get build-dep works.
+          if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
+            sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          elif [[ -f /etc/apt/sources.list ]]; then
+            sudo awk '/^deb / { sub(/^deb /, "deb-src "); print }' /etc/apt/sources.list | sudo tee /etc/apt/sources.list.d/ubuntu-src.list >/dev/null
+          else
+            echo "Could not locate Ubuntu APT sources configuration" >&2
+            exit 1
+          fi
           sudo apt-get update
           sudo apt-get install -y build-essential flex bison glslang-tools \
-            python3-pip python3-setuptools ninja-build git patchelf unzip curl zip \
+            python3-pip python3-venv python3-setuptools ninja-build git patchelf unzip curl zip \
             ccache clang lld pkg-config
           sudo apt-get build-dep -y mesa
 
+      - name: Build pinned glslang 13.1.1 with Mesa-required --no-link support
+        run: |
+          git clone --depth 1 --branch 13.1.1 --recurse-submodules \
+            https://github.com/KhronosGroup/glslang.git "$RUNNER_TEMP/glslang-src"
+          cmake -S "$RUNNER_TEMP/glslang-src" -B "$RUNNER_TEMP/glslang-build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/glslang-install" \
+            -DENABLE_OPT=OFF -DENABLE_HLSL=OFF -DENABLE_GLSLANG_BINARIES=ON \
+            -DENABLE_SPVREMAPPER=OFF -DBUILD_TESTING=OFF
+          cmake --build "$RUNNER_TEMP/glslang-build" --parallel 2
+          cmake --install "$RUNNER_TEMP/glslang-build"
+          echo "$RUNNER_TEMP/glslang-install/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/glslang-install/bin/glslangValidator" --version
+
       - name: Install pinned Meson and Python build modules
         run: |
-          python3 -m pip install --break-system-packages "meson>=1.7,<1.8" mako pyyaml
-          meson --version
+          python3 -m venv "$RUNNER_TEMP/a810-meson-venv"
+          "$RUNNER_TEMP/a810-meson-venv/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/a810-meson-venv/bin/python" -m pip install "meson>=1.7,<1.8" mako pyyaml
+          echo "$RUNNER_TEMP/a810-meson-venv/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/a810-meson-venv/bin/meson" --version
           ninja --version
 
       - name: Build Android ARM64 KGSL Turnip driver
