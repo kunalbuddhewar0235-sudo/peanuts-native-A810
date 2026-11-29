@@ -134,6 +134,9 @@ jobs:
         with:
           python-version: "3.14"
 
+      - name: Correct stale NSP host-test profile ID for this upstream pin
+        run: python3 device/a810/fix-nsp-test-profile.py
+
       - name: Test universal Switch 1 graphics and content compatibility
         working-directory: upstream
         run: |
