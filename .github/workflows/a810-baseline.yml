@@ -1,14 +1,18 @@
 name: A810 Android baseline APK
+# A810 memory-governor validation and APK packaging pipeline.
 
 on:
-  push:
-    branches: [main]
+  pull_request:
     paths:
       - ".github/workflows/a810-baseline.yml"
       - "upstream"
       - "device/a810/**"
-  pull_request:
-    branches: [main]
+  push:
+    branches: [main, a810/android-memory-governor-design]
+    paths:
+      - ".github/workflows/a810-baseline.yml"
+      - "upstream"
+      - "device/a810/**"
   workflow_dispatch:
 
 permissions:
@@ -54,6 +58,32 @@ jobs:
           print(f"Verified A810 low-RAM policy in all {len(profiles)} game profiles.")
           PY
 
+      - name: Integrate and test process-aware A810 texture-cache governor
+        run: |
+          python3 device/a810/apply-process-cache-governor.py
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            device/a810/test-process-cache-cap.c \
+            -o "$RUNNER_TEMP/test-process-cache-cap"
+          "$RUNNER_TEMP/test-process-cache-cap"
+
+      - name: Integrate and test process-wide Vulkan allocation governor
+        run: |
+          python3 device/a810/apply-runtime-memory-governor.py
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            -I device/a810 device/a810/test-runtime-memory-policy.c \
+            -o "$RUNNER_TEMP/test-runtime-memory-policy"
+          "$RUNNER_TEMP/test-runtime-memory-policy"
+
+      - name: Integrate Android ActivityManager, PSS, trim callbacks and Vulkan heap admission
+        run: |
+          python3 device/a810/apply-android-runtime-memory.py
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            -I device/a810 device/a810/test-runtime-memory-policy.c \
+            -o "$RUNNER_TEMP/test-runtime-memory-policy-android"
+          "$RUNNER_TEMP/test-runtime-memory-policy-android"
+      - name: Verify Java-to-native Android memory telemetry bridge
+        run: python3 device/a810/fix-android-memory-bridge.py
+
       - name: Build and test native dump importer (XCI, NSP, NCZ and runtime reader)
         run: |
           cmake -S upstream/dm/peanuts/import -B "$RUNNER_TEMP/a810-import-tests" -DCMAKE_BUILD_TYPE=Release
@@ -88,16 +118,9 @@ jobs:
             -o "$RUNNER_TEMP/test-switch-guest-memory"
           "$RUNNER_TEMP/test-switch-guest-memory"
 
-      - name: Test A810 adaptive memory governor policy
-        run: |
-          cc -std=c11 -O2 -Wall -Wextra -Werror -I device/a810 \
-            device/a810/a810_memory_governor.c device/a810/test-a810-memory-governor.c \
-            -o "$RUNNER_TEMP/test-a810-memory-governor"
-          "$RUNNER_TEMP/test-a810-memory-governor"
-
       - name: Test A810 automatic dynamic-resolution controller
         run: |
-          cc -std=c11 -O2 -Wall -Wextra -Werror -I device/a810 \
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -I device/a810 \
             device/a810/a810_drs.c device/a810/test-a810-drs.c \
             -o "$RUNNER_TEMP/test-a810-drs"
           "$RUNNER_TEMP/test-a810-drs"
