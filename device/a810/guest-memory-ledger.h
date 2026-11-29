@@ -44,5 +44,5 @@ a810_guest_ledger_result a810_guest_ledger_acquire(a810_guest_memory_ledger *led
 a810_guest_ledger_result a810_guest_ledger_release(a810_guest_memory_ledger *ledger,
                                                     uint64_t backing_id,
                                                     a810_guest_owner owner);
-int a810_guest_ledger_valid(const a810_guest_memory_ledger *ledger);
+int a810_guest_ledger_valid(a810_guest_memory_ledger *ledger);
 #endif
