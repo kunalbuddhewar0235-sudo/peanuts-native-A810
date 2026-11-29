@@ -54,14 +54,15 @@ static int a810_vk_mem_reserve(uint64_t bytes, int *reason) {
     uint64_t rss = 0, available = 0;
     int rss_ok = a810_vk_read_kb("/proc/self/status", "VmRSS:", &rss);
     int avail_ok = a810_vk_read_kb("/proc/meminfo", "MemAvailable:", &available);
-    uint64_t cap = a810_vk_env_mb("DM_VK_RUNTIME_CAP_MB", 4096);
+    uint64_t process_cap = a810_vk_env_mb("DM_VK_RUNTIME_CAP_MB", 4096);
+    uint64_t vulkan_cap = a810_vk_env_mb("DM_VK_RUNTIME_VK_CAP_MB", 4096);
     uint64_t reserve = a810_vk_env_mb("DM_VK_RUNTIME_RESERVE_MB", 1024);
 
     pthread_mutex_lock(&a810_vk_mem_mutex);
     int r = a810_runtime_mem_can_admit(
         rss, rss_ok, available, avail_ok,
         a810_vk_mem_live_bytes, a810_vk_mem_pending_bytes,
-        bytes, cap, reserve);
+        bytes, process_cap, vulkan_cap, reserve);
     if (r == A810_MEM_ADMIT_OK) {
         if (UINT64_MAX - a810_vk_mem_pending_bytes < bytes)
             r = A810_MEM_ADMIT_OVERFLOW;
@@ -101,9 +102,10 @@ static VkResult VKAPI_PTR a810_vk_allocate_memory(
     uint64_t bytes = (uint64_t)info->allocationSize;
     int reason = A810_MEM_ADMIT_OK;
     if (!a810_vk_mem_reserve(bytes, &reason)) {
-        VRED("runtime memory governor rejected Vulkan allocation of %llu MiB (reason %d; cap %llu MiB, Android reserve %llu MiB)",
+        VRED("runtime memory governor rejected Vulkan allocation of %llu MiB (reason %d; process cap %llu MiB, Vulkan cap %llu MiB, Android reserve %llu MiB)",
              (unsigned long long)(bytes >> 20), reason,
              (unsigned long long)(a810_vk_env_mb("DM_VK_RUNTIME_CAP_MB", 4096) >> 20),
+             (unsigned long long)(a810_vk_env_mb("DM_VK_RUNTIME_VK_CAP_MB", 4096) >> 20),
              (unsigned long long)(a810_vk_env_mb("DM_VK_RUNTIME_RESERVE_MB", 1024) >> 20));
         return VK_ERROR_OUT_OF_DEVICE_MEMORY;
     }
@@ -149,8 +151,9 @@ static void a810_vk_mem_install(vka_fns *dispatch) {
     a810_vk_free_original = dispatch->vkFreeMemory;
     dispatch->vkAllocateMemory = a810_vk_allocate_memory;
     dispatch->vkFreeMemory = a810_vk_free_memory;
-    VLOG("A810 runtime memory governor: Vulkan allocation/free dispatch hooked; cap=%llu MiB, Android reserve=%llu MiB",
+    VLOG("A810 runtime memory governor: Vulkan allocation/free dispatch hooked; process cap=%llu MiB, Vulkan cap=%llu MiB, Android reserve=%llu MiB",
          (unsigned long long)(a810_vk_env_mb("DM_VK_RUNTIME_CAP_MB", 4096) >> 20),
+         (unsigned long long)(a810_vk_env_mb("DM_VK_RUNTIME_VK_CAP_MB", 4096) >> 20),
          (unsigned long long)(a810_vk_env_mb("DM_VK_RUNTIME_RESERVE_MB", 1024) >> 20));
 }
 #endif
