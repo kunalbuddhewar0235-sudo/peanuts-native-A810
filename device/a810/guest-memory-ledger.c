@@ -1,6 +1,5 @@
 #include "guest-memory-ledger.h"
 #include <string.h>
-#include <limits.h>
 
 static void ledger_lock(a810_guest_memory_ledger *l) { while (atomic_flag_test_and_set_explicit(&l->lock, memory_order_acquire)) { } }
 static void ledger_unlock(a810_guest_memory_ledger *l) { atomic_flag_clear_explicit(&l->lock, memory_order_release); }
@@ -80,10 +79,10 @@ int a810_guest_ledger_valid(a810_guest_memory_ledger *l) {
         const a810_guest_backing *b = &l->entries[i];
         if (!b->live) continue;
         if (!b->backing_id || !b->bytes || (!b->cpu_refs && !b->gpu_refs) ||
-            UINT64_MAX - sum < b->bytes) return 0;
+            UINT64_MAX - sum < b->bytes) { ledger_unlock(l); return 0; }
         sum += b->bytes; ++count;
         for (size_t j = i + 1; j < A810_GUEST_LEDGER_MAX_BACKINGS; ++j)
-            if (l->entries[j].live && l->entries[j].backing_id == b->backing_id) return 0;
+            if (l->entries[j].live && l->entries[j].backing_id == b->backing_id) { ledger_unlock(l); return 0; }
     }
     int ok = sum == l->committed_bytes && count == l->live_backings;
     ledger_unlock(l);
