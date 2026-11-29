@@ -43,6 +43,9 @@ jobs:
       - name: Apply and verify Nintendo Switch-inspired Android launcher UI
         run: python3 device/a810/apply-switch-ui.py
 
+      - name: Add and verify private encrypted-content key import UI
+        run: python3 device/a810/apply-encrypted-content-ui.py
+
       - name: Apply and verify A810 graphics profile overrides for all Switch 1 titles
         run: |
           python3 device/a810/apply-profile-overrides.py
