@@ -80,6 +80,8 @@ edit("vka_exec.c",
      "DRS controller include")
 edit("vka_exec.c",
      "void mtl_set_frame(uint64_t f) {\n    g_frame = f; vka_ctl_frame(f);",
+     "double mtl_gpu_ms(uint64_t f);\\nvoid mtl_set_frame(uint64_t f) {\\n    g_frame = f; vka_ctl_frame(f);",
+     "DRS GPU timestamp declaration")
      """static PnDrs g_a810_drs;
 static int g_a810_drs_init;
 static uint64_t g_a810_drs_host_ns;
