@@ -88,7 +88,7 @@ double mtl_gpu_ms(uint64_t f);""",
      "DRS controller state")
 edit("vka_exec.c",
      "g_frame = f; vka_ctl_frame(f);",
-     `g_frame = f; vka_ctl_frame(f);
+     """g_frame = f; vka_ctl_frame(f);
     {
         const char *on = getenv("DM_A810_DRS");
         if (!g_a810_drs_init) { pn_drs_init(&g_a810_drs, !(on && !strcmp(on, "0"))); g_a810_drs_init = 1; }
@@ -112,7 +112,7 @@ edit("vka_exec.c",
                 }
             }
         }
-    }`,
+    }""",
      "DRS frame feedback")
 # Existing controller uses a negative gpu_load_pct as unavailable; its gpu_known check is fixed by its own source in the project.
 # GPU timestamp retrieval is asynchronous and can legitimately return -1; no GPU evidence means no downscale.
