@@ -278,10 +278,10 @@ if start in s:
 
 static int a810_vk_heap_budget(uint32_t heap, uint64_t *budget, uint64_t *usage) {
     if (!V.mem_budget) return 0; /* Driver has no VK_EXT_memory_budget: texture-cache policy remains the fallback. */
-    static PFN_vkGetPhysicalDeviceMemoryProperties2 get_mem2;
-    if (!get_mem2 && vk.vkGetInstanceProcAddr)
-        get_mem2 = (PFN_vkGetPhysicalDeviceMemoryProperties2)
-            vk.vkGetInstanceProcAddr(V.inst, "vkGetPhysicalDeviceMemoryProperties2");
+    PFN_vkGetPhysicalDeviceMemoryProperties2 get_mem2 = vk.vkGetInstanceProcAddr
+        ? (PFN_vkGetPhysicalDeviceMemoryProperties2)
+            vk.vkGetInstanceProcAddr(V.inst, "vkGetPhysicalDeviceMemoryProperties2")
+        : NULL;
     if (!get_mem2 || heap >= VK_MAX_MEMORY_HEAPS) return -1;
     VkPhysicalDeviceMemoryBudgetPropertiesEXT bp = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT
