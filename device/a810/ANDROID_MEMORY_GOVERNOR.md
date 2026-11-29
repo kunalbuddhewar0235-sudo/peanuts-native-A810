@@ -35,14 +35,14 @@ Each sample must carry a timestamp and validity flag. Missing/stale signals must
 Compute independent limits for (a) process working set, (b) Vulkan heap allocations, and (c) reclaimable caches. Never add these limits together as if they were separate pools of physical RAM.
 
 - Establish a configurable Android safety reserve from measured device data. The reserve is a floor for the system, not a promise that Android will never use more.
-- The current C policy prototype computes a process limit as current process bytes plus measured system headroom above the configured reserve, clamped to 4 GiB. This is advisory until wired to every relevant allocation boundary.
-- The current prototype enters PRESSURE when valid Vulkan heap headroom falls below 256 MiB; this threshold is provisional and must be validated against target-device telemetry.
+- `memory_governor.c` remains a host-tested policy/state-machine prototype; it is not called by the Vulkan dispatch hook. The active allocation admission path is `runtime-vk-memory.h` and its separately tested arithmetic in `runtime-memory-policy.h`.
+- The active hook checks process RSS, tracked Vulkan live/pending bytes, and system `MemAvailable` at each Vulkan allocation request. Vulkan heap budget remains separately consumed by the upstream texture-cache policy; it is not added to RSS.
 - Keep a separate emergency margin; stop speculative/pre-warming allocations before reaching it.
 - Recompute on memory-pressure callbacks and periodically at safe points. Avoid frequent oscillation with hysteresis and minimum dwell time.
 - If `lowMemory` is true, available memory falls below Android's reported threshold plus the safety margin, or Vulkan heap budget is nearly exhausted: enter PRESSURE mode immediately.
 - If telemetry is invalid, stale, or inconsistent: enter CONSERVATIVE mode.
 
-The process ceiling is fixed at 4 GiB by the requested policy. The Android reserve is supplied by the future telemetry/configuration layer and is not yet calibrated. The prototype uses provisional 512 MiB and 1 GiB hysteresis thresholds plus a 256 MiB Vulkan-headroom warning; tune these only after idle and game-load measurements on the target phone.
+The runtime defaults are a 4 GiB process-RSS ceiling, a separate 4 GiB tracked Vulkan-allocation ceiling, and a 1 GiB `MemAvailable` reserve. These are conservative starting values, not device-calibrated guarantees. The older pure policy prototype's 512 MiB/1 GiB hysteresis thresholds and 256 MiB Vulkan-headroom warning are not currently wired into the dispatch admission decision.
 
 ## Implemented runtime slice: process-aware texture-cache growth
 
