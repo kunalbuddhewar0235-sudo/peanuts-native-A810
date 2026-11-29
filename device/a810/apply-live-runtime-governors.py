@@ -46,6 +46,31 @@ edit("vka_draw.c",
      "if (all) for (int i = 0; i < n; i++) if (!im[i]->rsc) { int r = vka_tex_rs_up(im[i], g_cb);",
      "if (all) for (int i = 0; i < n; i++) if (!im[i]->rsc || im[i]->rsc_q != vka_rs_q) { int r = vka_tex_rs_up(im[i], g_cb);",
      "DRS render-pass target transition")
+edit("vka_draw.c",
+     "if (!vka_rs_on() || !has_rt || !rt || !g_cb) return 0;",
+     "if (!has_rt || !rt || !g_cb) return 0;",
+     "DRS allow transitions back to native resolution")
+edit("vka_draw.c",
+     "if (all && !could) return 1;               // all scaled already",
+     """if (vka_rs_q == VKRS_ONE) {
+        if (!any) return 0;
+        for (int i = 0; i < n; i++) if (im[i]->rsc && !vka_tex_rs_down(im[i], g_cb, RS_WHY_PASS_MIX)) return -1;
+        return 0;
+    }
+    if (all && !could) {
+        int changed = 0;
+        for (int i = 0; i < n; i++) if (im[i]->rsc && im[i]->rsc_q != vka_rs_q) changed = 1;
+        if (!changed) return 1;
+    }""",
+     "DRS native-resolution and factor transition")
+edit("vka_draw.c",
+     "if (all) for (int i = 0; i < n; i++) if (!im[i]->rsc || im[i]->rsc_q != vka_rs_q) { int r = vka_tex_rs_up(im[i], g_cb);",
+     "if (all) for (int i = 0; i < n; i++) if (!im[i]->rsc || im[i]->rsc_q != vka_rs_q) { int r = vka_tex_rs_up(im[i], g_cb);",
+     "DRS factor transition idempotence")
+edit("vka_draw.c",
+     "int rs = vka_rs_on() ? vka_rp_rs(rt, has_rt) : 0;",
+     "int rs = vka_rp_rs(rt, has_rt);",
+     "DRS render pass always reconciles scale")
 
 # DRS controller is compiled into the existing Vulkan replay translation unit.
 # A sample uses previous frame's completed GPU time; unavailable GPU timestamps are -1.
