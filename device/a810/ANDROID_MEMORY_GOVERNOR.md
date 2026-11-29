@@ -124,3 +124,16 @@ Pass criteria:
 6. Validate on the phone with Qualcomm System driver first, then test Turnip independently.
 
 Do not combine this work with shader translation changes or virtual-pool mapping changes in one patch. Keep each change reviewable and bisectable.
+
+
+## Android callback and Vulkan heap admission integration
+
+The follow-up overlay `apply-android-runtime-memory.py` now wires the policy to the actual Android game process:
+
+- `NxApp` runs in each application process, including `:game`. It samples `ActivityManager.MemoryInfo` (available, total and low-memory threshold) and `Debug.getPss()`, then forwards the sample through the already-loaded `Native` JNI bridge. It publishes again after a game activity resumes and on `onTrimMemory()` / `onLowMemory()`.
+- The native runtime continues to sample live `VmRSS` and `MemAvailable` at each Vulkan allocation admission. A fresh Java PSS sample is used as an additional process-footprint signal; a Java sample older than 30 seconds is ignored. The configured Android reserve is never lower than the OS-reported low-memory threshold.
+- Android trim levels lower the reclaimable texture-cache target (12.5% at UI-hidden, 25% at background) and enable the existing GPU-only image shrink path. The callback only publishes an atomic pressure level; eviction remains on the render thread.
+- The existing pruner checks image holds, pending writes, the protected working set, last-use fences and completed GPU timeline values before destroying an image. The callback thread never frees Vulkan resources directly.
+- When `VK_EXT_memory_budget` is enabled, the allocation hook queries the target heap's budget/usage and accounts for concurrent pending allocations on that heap before calling the driver. If the extension is unavailable, the upstream texture-cache heap-budget policy remains the fallback; if it is advertised but its query cannot be made, new Vulkan allocations fail closed.
+
+The process-RSS ceiling and tracked Vulkan-allocation ceiling remain **independent 4 GiB admission limits**, not a sum: RSS can already include mapped Vulkan pages. The hook covers Vulkan allocations routed through this replay's device dispatch. It does not intercept arbitrary Java objects, every native `malloc/new`, non-Vulkan driver internals, or allocations made by other processes. It is therefore a real allocation gate for the replay's Vulkan memory plus pressure-aware cache reclamation, but not a kernel-enforced universal 4 GiB process limit. The game may still reject an essential allocation; device testing is required before changing defaults or calling this release-ready.
