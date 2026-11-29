@@ -1,5 +1,6 @@
 #include "guest-memory-ledger.h"
 #include <string.h>
+#include <stdbool.h>
 
 static void ledger_lock(a810_guest_memory_ledger *l) { while (atomic_exchange_explicit(&l->lock, true, memory_order_acquire)) { } }
 static void ledger_unlock(a810_guest_memory_ledger *l) { atomic_store_explicit(&l->lock, false, memory_order_release); }
