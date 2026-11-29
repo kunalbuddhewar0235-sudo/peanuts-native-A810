@@ -74,6 +74,13 @@ jobs:
             -o "$RUNNER_TEMP/test-runtime-memory-policy"
           "$RUNNER_TEMP/test-runtime-memory-policy"
 
+      - name: Test unified guest CPU and GPU physical-backing ledger
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -I device/a810 \
+            device/a810/guest-memory-ledger.c device/a810/test-guest-memory-ledger.c \
+            -o "$RUNNER_TEMP/test-guest-memory-ledger"
+          "$RUNNER_TEMP/test-guest-memory-ledger"
+
       - name: Integrate Android ActivityManager, PSS, trim callbacks and Vulkan heap admission
         run: |
           python3 device/a810/apply-android-runtime-memory.py
