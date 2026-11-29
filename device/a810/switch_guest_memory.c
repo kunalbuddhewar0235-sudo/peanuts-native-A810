@@ -3,7 +3,8 @@
 
 static bool config_valid(const PnSwitchMemoryConfig *c) {
     if (!c || !c->guest_ram_bytes) return false;
-    if (c->address_bits != 32 && c->address_bits != 36 && c->address_bits != 38) return false;
+    if (c->address_bits != 32 && c->address_bits != 36 &&
+        c->address_bits != 39 && c->address_bits != 42) return false;
     uint64_t sum = 0;
     for (unsigned i = 0; i < PN_SWITCH_POOL_COUNT; ++i) {
         if (UINT64_MAX - sum < c->pool_bytes[i]) return false;
