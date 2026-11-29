@@ -73,6 +73,13 @@ jobs:
             -o "$RUNNER_TEMP/test-runtime-memory-policy"
           "$RUNNER_TEMP/test-runtime-memory-policy"
 
+      - name: Integrate Android ActivityManager, PSS, trim callbacks and Vulkan heap admission
+        run: |
+          python3 device/a810/apply-android-runtime-memory.py
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            -I device/a810 device/a810/test-runtime-memory-policy.c \
+            -o "$RUNNER_TEMP/test-runtime-memory-policy-android"
+          "$RUNNER_TEMP/test-runtime-memory-policy-android"
       - name: Build and test native dump importer (XCI, NSP, NCZ and runtime reader)
         run: |
           cmake -S upstream/dm/peanuts/import -B "$RUNNER_TEMP/a810-import-tests" -DCMAKE_BUILD_TYPE=Release
