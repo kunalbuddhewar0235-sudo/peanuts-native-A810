@@ -76,7 +76,7 @@ jobs:
 
       - name: Test unified guest CPU and GPU physical-backing ledger
         run: |
-          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -I device/a810 \
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -pthread -I device/a810 \
             device/a810/guest-memory-ledger.c device/a810/test-guest-memory-ledger.c \
             -o "$RUNNER_TEMP/test-guest-memory-ledger"
           "$RUNNER_TEMP/test-guest-memory-ledger"
