@@ -8,7 +8,7 @@ on:
       - "upstream"
       - "device/a810/**"
   push:
-    branches: [main, a810/android-memory-governor-design, a810/switch-console-launcher-direct-nsp]
+    branches: [main, a810/android-memory-governor-design, a810/switch-console-launcher-direct-nsp, a810/encrypted-content-import-ui]
     paths:
       - ".github/workflows/a810-baseline.yml"
       - "upstream"
