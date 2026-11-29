@@ -11,11 +11,14 @@ on:
       - ".github/workflows/a810-memory-governor.yml"
       - "device/a810/**"
   push:
-    branches: [main, a810/android-memory-governor-design]
+    branches: [main]
     paths:
       - "device/a810/memory_governor.c"
       - "device/a810/memory_governor.h"
       - "device/a810/test-memory-governor.c"
+      - "device/a810/test-runtime-memory-policy.c"
+      - "device/a810/runtime-memory-policy.h"
+      - "device/a810/apply-android-runtime-memory.py"
       - ".github/workflows/a810-memory-governor.yml"
 
 permissions:
