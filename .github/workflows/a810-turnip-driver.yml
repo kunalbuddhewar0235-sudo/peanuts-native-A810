@@ -10,8 +10,10 @@ on:
       - "device/a810/build-turnip-a810.sh"
       - "device/a810/TurnipPackageInstallSmokeTest.java"
       - "device/a810/test-turnip-app-contract.py"
+      - "device/a810/SWITCH23_MEMORY_GPU_COMPARISON.md"
+      - "device/a810/nvn-call-audit.py"
   push:
-    branches: [main, a810/android-memory-governor-design]
+    branches: [main, a810/android-memory-governor-design, a810/virtual-pool-gpu-mapping]
     paths:
       - ".github/workflows/a810-turnip-driver.yml"
       - "device/a810/build-turnip-a810.sh"
