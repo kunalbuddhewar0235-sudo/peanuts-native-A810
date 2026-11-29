@@ -262,10 +262,226 @@ if "void vka_tex_android_trim(int level)" not in s:
         raise SystemExit("vka_tex.c: expected final #endif for Android-only implementation")
     tex.write_text(s[:-len("#endif\n")] + fn + "\n#endif\n", encoding="utf-8")
 
-# The Vulkan allocation dispatcher is installed by apply-runtime-memory-governor.py.
-# Do not rewrite it here: this branch has a newer single-dispatch implementation than
-# the legacy heap-budget patch below. Android trim telemetry is consumed by the
-# fence-aware texture-cache pruner above; the runtime allocator continues to use
-# its verified /proc RSS + MemAvailable sampling until a unified guest allocator
-# ledger is wired across CPU and GPU allocation sites.
-print("Android ActivityManager/PSS/trim bridge integrated; Vulkan dispatch retained from the current A810 governor.")
+# Runtime admission uses Android's fresh ActivityManager sample when available, plus live /proc RSS.
+runtime = ROOT / "device/a810/runtime-vk-memory.h"
+replace_once(runtime,
+'''#include "a810_runtime_memory_policy.h"
+''',
+'''#include "a810_runtime_memory_policy.h"
+#include "a810_android_memory.h"
+''')
+# Replace reservation/cancel/commit functions and allocation call sites as a unit.
+start = '''static int a810_vk_mem_reserve(uint64_t bytes, int *reason) {'''
+end = '''static VkResult VKAPI_PTR a810_vk_allocate_memory('''
+s = read(runtime)
+if start in s:
+    a = s.index(start)
+    b = s.index(end, a)
+    replacement = r"""static uint64_t a810_vk_pending_by_heap[VK_MAX_MEMORY_HEAPS];
+
+static int a810_vk_heap_budget(uint32_t heap, uint64_t *budget, uint64_t *usage) {
+    if (!V.mem_budget) return 0; /* Driver has no VK_EXT_memory_budget: texture-cache policy remains the fallback. */
+    PFN_vkGetPhysicalDeviceMemoryProperties2 get_mem2 = vk.vkGetInstanceProcAddr
+        ? (PFN_vkGetPhysicalDeviceMemoryProperties2)
+            vk.vkGetInstanceProcAddr(V.inst, "vkGetPhysicalDeviceMemoryProperties2")
+        : NULL;
+    if (!get_mem2 || heap >= VK_MAX_MEMORY_HEAPS) return -1;
+    VkPhysicalDeviceMemoryBudgetPropertiesEXT bp = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT
+    };
+    VkPhysicalDeviceMemoryProperties2 mp = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2,
+        .pNext = &bp
+    };
+    get_mem2(V.pd, &mp);
+    *budget = bp.heapBudget[heap];
+    *usage = bp.heapUsage[heap];
+    return *budget ? 1 : -1;
+}
+
+static int a810_vk_mem_reserve(const VkMemoryAllocateInfo *info, uint64_t bytes,
+                               int *reason, uint32_t *heap_out,
+                               uint64_t *budget_out, uint64_t *usage_out) {
+    uint64_t rss = 0, available = 0;
+    int rss_ok = a810_vk_read_kb("/proc/self/status", "VmRSS:", &rss);
+    int avail_ok = a810_vk_read_kb("/proc/meminfo", "MemAvailable:", &available);
+    a810_android_memory_sample android = {0};
+    int android_ok = a810_android_memory_snapshot(&android);
+    if (!avail_ok && android_ok) { available = android.available_bytes; avail_ok = 1; }
+    if (android_ok && android.pss_bytes > rss) { rss = android.pss_bytes; rss_ok = 1; }
+    uint64_t cap = a810_vk_env_mb("DM_VK_RUNTIME_CAP_MB", 4096);
+    uint64_t reserve = a810_vk_env_mb("DM_VK_RUNTIME_RESERVE_MB", 1024);
+    if (android_ok && android.threshold_bytes > reserve)
+        reserve = android.threshold_bytes; /* never undercut Android's own low-memory threshold */
+    int trim = android_ok ? android.trim_level : 0;
+    if (trim >= 40 && cap) cap = cap - cap / 4;
+    else if (trim >= 20 && cap) cap = cap - cap / 8;
+
+    uint32_t heap = UINT32_MAX;
+    if (info && info->memoryTypeIndex < V.memp.memoryTypeCount)
+        heap = V.memp.memoryTypes[info->memoryTypeIndex].heapIndex;
+    if (heap >= VK_MAX_MEMORY_HEAPS) {
+        if (reason) *reason = A810_MEM_ADMIT_BAD_SAMPLE;
+        return 0;
+    }
+    uint64_t budget = 0, usage = 0;
+    int budget_state = a810_vk_heap_budget(heap, &budget, &usage);
+    if (V.mem_budget && budget_state < 0) {
+        if (reason) *reason = A810_MEM_ADMIT_BAD_SAMPLE;
+        return 0;
+    }
+
+    pthread_mutex_lock(&a810_vk_mem_mutex);
+    int r = a810_runtime_mem_can_admit(
+        rss, rss_ok, available, avail_ok,
+        a810_vk_mem_live_bytes, a810_vk_mem_pending_bytes,
+        bytes, cap, reserve);
+    if (r == A810_MEM_ADMIT_OK && budget_state > 0)
+        r = a810_runtime_mem_heap_can_admit(
+            budget, usage, a810_vk_pending_by_heap[heap], bytes);
+    if (r == A810_MEM_ADMIT_OK) {
+        if (UINT64_MAX - a810_vk_mem_pending_bytes < bytes ||
+            UINT64_MAX - a810_vk_pending_by_heap[heap] < bytes)
+            r = A810_MEM_ADMIT_OVERFLOW;
+        else {
+            a810_vk_mem_pending_bytes += bytes;
+            a810_vk_pending_by_heap[heap] += bytes;
+        }
+    }
+    pthread_mutex_unlock(&a810_vk_mem_mutex);
+    if (reason) *reason = r;
+    if (heap_out) *heap_out = heap;
+    if (budget_out) *budget_out = budget;
+    if (usage_out) *usage_out = usage;
+    return r == A810_MEM_ADMIT_OK;
+}
+
+static void a810_vk_mem_cancel(uint64_t bytes, uint32_t heap) {
+    pthread_mutex_lock(&a810_vk_mem_mutex);
+    a810_vk_mem_pending_bytes = bytes > a810_vk_mem_pending_bytes
+        ? 0 : a810_vk_mem_pending_bytes - bytes;
+    if (heap < VK_MAX_MEMORY_HEAPS)
+        a810_vk_pending_by_heap[heap] = bytes > a810_vk_pending_by_heap[heap]
+            ? 0 : a810_vk_pending_by_heap[heap] - bytes;
+    pthread_mutex_unlock(&a810_vk_mem_mutex);
+}
+
+static void a810_vk_mem_commit(uint64_t bytes, uint32_t heap, a810_vk_mem_node *node) {
+    pthread_mutex_lock(&a810_vk_mem_mutex);
+    a810_vk_mem_pending_bytes = bytes > a810_vk_mem_pending_bytes
+        ? 0 : a810_vk_mem_pending_bytes - bytes;
+    if (heap < VK_MAX_MEMORY_HEAPS)
+        a810_vk_pending_by_heap[heap] = bytes > a810_vk_pending_by_heap[heap]
+            ? 0 : a810_vk_pending_by_heap[heap] - bytes;
+    if (UINT64_MAX - a810_vk_mem_live_bytes < bytes)
+        a810_vk_mem_live_bytes = UINT64_MAX;
+    else
+        a810_vk_mem_live_bytes += bytes;
+    node->next = a810_vk_mem_allocations;
+    a810_vk_mem_allocations = node;
+    pthread_mutex_unlock(&a810_vk_mem_mutex);
+}
+
+"""
+    s = s[:a] + replacement + s[b:]
+    runtime.write_text(s, encoding="utf-8")
+else:
+    s = read(runtime)
+    if "a810_vk_heap_budget" not in s:
+        raise SystemExit("runtime-vk-memory.h: reservation function anchor missing")
+
+replace_once(runtime,
+'''    int reason = A810_MEM_ADMIT_OK;
+    if (!a810_vk_mem_reserve(bytes, &reason)) {
+        VRED("runtime memory governor rejected Vulkan allocation of %llu MiB (reason %d; cap %llu MiB, Android reserve %llu MiB)",
+             (unsigned long long)(bytes >> 20), reason,
+             (unsigned long long)(a810_vk_env_mb("DM_VK_RUNTIME_CAP_MB", 4096) >> 20),
+             (unsigned long long)(a810_vk_env_mb("DM_VK_RUNTIME_RESERVE_MB", 1024) >> 20));
+''',
+'''    int reason = A810_MEM_ADMIT_OK;
+    uint32_t heap = UINT32_MAX;
+    uint64_t heap_budget = 0, heap_usage = 0;
+    if (!a810_vk_mem_reserve(info, bytes, &reason, &heap, &heap_budget, &heap_usage)) {
+        VRED("runtime memory governor rejected Vulkan allocation of %llu MiB (reason %d; heap %u budget %llu MiB usage %llu MiB; cap %llu MiB, Android reserve %llu MiB)",
+             (unsigned long long)(bytes >> 20), reason, heap,
+             (unsigned long long)(heap_budget >> 20), (unsigned long long)(heap_usage >> 20),
+             (unsigned long long)(a810_vk_env_mb("DM_VK_RUNTIME_CAP_MB", 4096) >> 20),
+             (unsigned long long)(a810_vk_env_mb("DM_VK_RUNTIME_RESERVE_MB", 1024) >> 20));
+''')
+replace_once(runtime,
+'''        a810_vk_mem_cancel(bytes);
+        return result;
+''',
+'''        a810_vk_mem_cancel(bytes, heap);
+        return result;
+''')
+replace_once(runtime,
+'''        a810_vk_mem_cancel(bytes);
+        return VK_ERROR_OUT_OF_HOST_MEMORY;
+''',
+'''        a810_vk_mem_cancel(bytes, heap);
+        return VK_ERROR_OUT_OF_HOST_MEMORY;
+''')
+replace_once(runtime,
+'''    a810_vk_mem_commit(bytes, node);
+''',
+'''    a810_vk_mem_commit(bytes, heap, node);
+''')
+replace_once(runtime,
+'''    VLOG("A810 runtime memory governor: Vulkan allocation/free dispatch hooked; cap=%llu MiB, Android reserve=%llu MiB",
+         (unsigned long long)(a810_vk_env_mb("DM_VK_RUNTIME_CAP_MB", 4096) >> 20),
+         (unsigned long long)(a810_vk_env_mb("DM_VK_RUNTIME_RESERVE_MB", 1024) >> 20));
+''',
+'''    VLOG("A810 runtime memory governor: Android telemetry + Vulkan allocation/free dispatch hooked; unified cap=%llu MiB, Android reserve=%llu MiB; VK_EXT_memory_budget=%s",
+         (unsigned long long)(a810_vk_env_mb("DM_VK_RUNTIME_CAP_MB", 4096) >> 20),
+         (unsigned long long)(a810_vk_env_mb("DM_VK_RUNTIME_RESERVE_MB", 1024) >> 20),
+         V.mem_budget ? "enabled" : "unavailable (texture-cache fallback)");
+''')
+
+# Extend pure policy tests with the per-heap budget admission check.
+policy = ROOT / "device/a810/runtime-memory-policy.h"
+s_policy = read(policy)
+if "A810_MEM_ADMIT_GPU_BUDGET" not in s_policy:
+    if "A810_MEM_ADMIT_UNIFIED_CAP = -6" in s_policy:
+        replace_once(policy,
+'''    A810_MEM_ADMIT_UNIFIED_CAP = -6
+''',
+'''    A810_MEM_ADMIT_UNIFIED_CAP = -6,
+    A810_MEM_ADMIT_GPU_BUDGET = -7
+''')
+    else:
+        replace_once(policy,
+'''    A810_MEM_ADMIT_OVERFLOW = -5
+''',
+'''    A810_MEM_ADMIT_OVERFLOW = -5,
+    A810_MEM_ADMIT_GPU_BUDGET = -6
+''')
+insert = r"""
+static inline int a810_runtime_mem_heap_can_admit(
+    uint64_t budget, uint64_t usage, uint64_t pending, uint64_t request) {
+    if (!budget || usage >= budget || pending > budget - usage ||
+        request > budget - usage - pending)
+        return A810_MEM_ADMIT_GPU_BUDGET;
+    return A810_MEM_ADMIT_OK;
+}
+"""
+s = read(policy)
+if "a810_runtime_mem_heap_can_admit" not in s:
+    policy.write_text(s.replace("#endif\n", insert + "#endif\n"), encoding="utf-8")
+
+test = ROOT / "device/a810/test-runtime-memory-policy.c"
+replace_once(test,
+'''    assert(a810_runtime_mem_can_admit(2*GiB,1,3*GiB,1,2*GiB,0,1,0,1*GiB) == A810_MEM_ADMIT_OK);
+''',
+'''    assert(a810_runtime_mem_can_admit(2*GiB,1,3*GiB,1,2*GiB,0,1,0,1*GiB) == A810_MEM_ADMIT_OK);
+    assert(a810_runtime_mem_heap_can_admit(2*GiB,1*GiB,256*MiB,128*MiB) == A810_MEM_ADMIT_OK);
+    assert(a810_runtime_mem_heap_can_admit(2*GiB,1900*MiB,64*MiB,128*MiB) == A810_MEM_ADMIT_GPU_BUDGET);
+    assert(a810_runtime_mem_heap_can_admit(0,0,0,1) == A810_MEM_ADMIT_GPU_BUDGET);
+''')
+
+# The runtime overlay was copied before this script ran; refresh its build-tree copies after
+# adding Android telemetry and the heap-budget admission check.
+(UP / "dm/gfx/vk_android/a810_runtime_vk_memory.h").write_text(read(runtime), encoding="utf-8")
+(UP / "dm/gfx/vk_android/a810_runtime_memory_policy.h").write_text(read(policy), encoding="utf-8")
+
+print("Integrated Android ActivityManager/PSS/trim JNI telemetry, Vulkan heap-budget admission, and render-thread fence-aware cache pressure.")
