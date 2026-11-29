@@ -118,6 +118,13 @@ jobs:
             -o "$RUNNER_TEMP/test-switch-guest-memory"
           "$RUNNER_TEMP/test-switch-guest-memory"
 
+      - name: Test A810 automatic dynamic-resolution controller
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -I device/a810 \
+            device/a810/a810_drs.c device/a810/test-a810-drs.c \
+            -o "$RUNNER_TEMP/test-a810-drs"
+          "$RUNNER_TEMP/test-a810-drs"
+
       - name: Set up Java 17
         uses: actions/setup-java@v5
         with:
