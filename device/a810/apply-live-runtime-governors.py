@@ -84,7 +84,8 @@ edit("vka_exec.c",
 static PnDrs g_a810_drs;
 static int g_a810_drs_init;
 static uint64_t g_a810_drs_host_ns;
-double mtl_gpu_ms(uint64_t f);""",
+double mtl_gpu_ms(uint64_t f);
+int nvn_game_fps(void);""",
      "DRS controller state")
 edit("vka_exec.c",
      "g_frame = f; vka_ctl_frame(f);",
@@ -97,10 +98,14 @@ edit("vka_exec.c",
             double frame_ms = g_a810_drs_host_ns && now > g_a810_drs_host_ns ? (double)(now - g_a810_drs_host_ns) / 1e6 : 0.0;
             double gpu_ms = f ? mtl_gpu_ms(f - 1) : -1.0;
             g_a810_drs_host_ns = now;
-            if (frame_ms > 0.0 && frame_ms < 1000.0) {
+            /* Read the game's effective frame target from the NVN host. It follows
+             * the title's own limiter / present interval and can change at runtime.
+             * Do not impose a global 30 FPS target on 60 FPS or variable-rate titles. */
+            int game_fps = nvn_game_fps();
+            if (frame_ms > 0.0 && frame_ms < 1000.0 && game_fps > 0 && game_fps <= 60) {
                 PnDrsSample sample = { .frame_ms = (float)frame_ms,
                     .gpu_ms = gpu_ms > 0.0 && gpu_ms < 1000.0 ? (float)gpu_ms : -1.0f,
-                    .target_ms = 1000.0f / 30.0f, .gpu_load_pct = -1.0f };
+                    .target_ms = 1000.0f / (float)game_fps, .gpu_load_pct = -1.0f };
                 float scale = pn_drs_update(&g_a810_drs, &sample);
                 uint32_t q = (uint32_t)(scale * 4.0f + 0.5f);
                 if (q < 2) q = 2;
