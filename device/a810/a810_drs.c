@@ -32,10 +32,12 @@ float pn_drs_update(PnDrs *d, const PnDrsSample *s) {
     d->frame_ema_ms += ALPHA * (s->frame_ms - d->frame_ema_ms);
     if (s->gpu_ms > 0.0f) d->gpu_ema_ms += ALPHA * (s->gpu_ms - d->gpu_ema_ms);
     const bool gpu_known = s->gpu_ms > 0.0f || s->gpu_load_pct >= 0.0f;
+    /* Never lower resolution for a slow CPU-bound frame when GPU telemetry is absent. */
     const bool overloaded =
         (s->gpu_load_pct >= 90.0f) ||
         (gpu_known && d->gpu_ema_ms >= s->target_ms * 0.92f) ||
-        d->frame_ema_ms >= s->target_ms * 1.08f;
+        (gpu_known && d->frame_ema_ms >= s->target_ms * 1.08f &&
+         d->gpu_ema_ms >= s->target_ms * 0.80f);
     const bool headroom =
         (!gpu_known || (s->gpu_load_pct >= 0.0f && s->gpu_load_pct <= 75.0f) ||
          d->gpu_ema_ms <= s->target_ms * 0.72f) &&
