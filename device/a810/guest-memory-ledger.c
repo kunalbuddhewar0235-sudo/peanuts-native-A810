@@ -1,13 +1,13 @@
 #include "guest-memory-ledger.h"
 #include <string.h>
 
-static void ledger_lock(a810_guest_memory_ledger *l) { while (atomic_flag_test_and_set_explicit(&l->lock, memory_order_acquire)) { } }
-static void ledger_unlock(a810_guest_memory_ledger *l) { atomic_flag_clear_explicit(&l->lock, memory_order_release); }
+static void ledger_lock(a810_guest_memory_ledger *l) { while (atomic_exchange_explicit(&l->lock, true, memory_order_acquire)) { } }
+static void ledger_unlock(a810_guest_memory_ledger *l) { atomic_store_explicit(&l->lock, false, memory_order_release); }
 
 void a810_guest_ledger_init(a810_guest_memory_ledger *l, uint64_t limit) {
     if (!l) return;
     memset(l, 0, sizeof(*l));
-    atomic_flag_clear(&l->lock);
+    atomic_init(&l->lock, false);
     l->limit_bytes = limit;
 }
 
