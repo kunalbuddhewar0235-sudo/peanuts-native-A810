@@ -1,4 +1,5 @@
 name: A810 Android baseline APK
+# A810 memory-governor validation and APK packaging pipeline.
 
 on:
   pull_request:
