@@ -139,6 +139,9 @@ jobs:
             -o "$RUNNER_TEMP/test-a810-drs"
           "$RUNNER_TEMP/test-a810-drs"
 
+      - name: Verify DRS follows the game's effective FPS target
+        run: python3 device/a810/test-drs-game-fps-contract.py
+
       - name: Integrate live DRS feedback and Vulkan image-backing ledger
         run: |
           python3 -m py_compile device/a810/apply-live-runtime-governors.py
