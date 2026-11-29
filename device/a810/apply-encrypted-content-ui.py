@@ -65,16 +65,25 @@ method = r'''    /** Copy the optional title.keys beside prod.keys for the nativ
             error(a, "title.keys was not imported: " + e.getMessage());
             return;
         }
-        if (out.exists() && !out.delete()) {
+        File backup = new File(dir, "title.keys.previous");
+        if (backup.exists() && !backup.delete()) {
             tmp.delete();
-            error(a, "Could not replace the previous title.keys.");
+            error(a, "Could not prepare a safe title.keys replacement.");
+            return;
+        }
+        boolean hadOld = out.isFile();
+        if (hadOld && !out.renameTo(backup)) {
+            tmp.delete();
+            error(a, "Could not preserve the previous title.keys.");
             return;
         }
         if (!tmp.renameTo(out)) {
+            if (hadOld) backup.renameTo(out);
             tmp.delete();
             error(a, "Could not save title.keys in the app's private keys folder.");
             return;
         }
+        if (backup.exists()) backup.delete();
         Toast.makeText(a, "title.keys saved privately beside prod.keys", Toast.LENGTH_LONG).show();
         Library.changed(a);
         refreshRows();
