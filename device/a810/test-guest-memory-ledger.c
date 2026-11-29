@@ -1,6 +1,8 @@
 #include "guest-memory-ledger.h"
 #include <stdlib.h>
 #include <stdio.h>
+#include <pthread.h>
+#include <stdatomic.h>
 
 #define MiB (UINT64_C(1024) * 1024)
 #define GiB (UINT64_C(1024) * MiB)
@@ -11,6 +13,20 @@
         return EXIT_FAILURE; \
     } \
 } while (0)
+
+typedef struct { a810_guest_memory_ledger *ledger; a810_guest_owner owner; atomic_int *failed; } worker_args;
+
+static void *ledger_worker(void *opaque) {
+    worker_args *a = opaque;
+    for (unsigned i = 0; i < 20000; ++i) {
+        if (a810_guest_ledger_acquire(a->ledger, 99, 64 * MiB, a->owner) != A810_GUEST_LEDGER_OK ||
+            a810_guest_ledger_release(a->ledger, 99, a->owner) != A810_GUEST_LEDGER_OK) {
+            atomic_store(a->failed, 1);
+            break;
+        }
+    }
+    return NULL;
+}
 
 int main(void) {
     a810_guest_memory_ledger l;
