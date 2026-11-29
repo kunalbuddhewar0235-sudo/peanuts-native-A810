@@ -62,14 +62,17 @@ jobs:
           fi
           sudo apt-get update
           sudo apt-get install -y build-essential flex bison glslang-tools \
-            python3-pip python3-setuptools ninja-build git patchelf unzip curl zip \
+            python3-pip python3-venv python3-setuptools ninja-build git patchelf unzip curl zip \
             ccache clang lld pkg-config
           sudo apt-get build-dep -y mesa
 
       - name: Install pinned Meson and Python build modules
         run: |
-          python3 -m pip install --break-system-packages "meson>=1.7,<1.8" mako pyyaml
-          meson --version
+          python3 -m venv "$RUNNER_TEMP/a810-meson-venv"
+          "$RUNNER_TEMP/a810-meson-venv/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/a810-meson-venv/bin/python" -m pip install "meson>=1.7,<1.8" mako pyyaml
+          echo "$RUNNER_TEMP/a810-meson-venv/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/a810-meson-venv/bin/meson" --version
           ninja --version
 
       - name: Build Android ARM64 KGSL Turnip driver
