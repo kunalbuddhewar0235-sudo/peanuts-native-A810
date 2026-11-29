@@ -80,6 +80,9 @@ jobs:
             -I device/a810 device/a810/test-runtime-memory-policy.c \
             -o "$RUNNER_TEMP/test-runtime-memory-policy-android"
           "$RUNNER_TEMP/test-runtime-memory-policy-android"
+      - name: Verify Java-to-native Android memory telemetry bridge
+        run: python3 device/a810/fix-android-memory-bridge.py
+
       - name: Build and test native dump importer (XCI, NSP, NCZ and runtime reader)
         run: |
           cmake -S upstream/dm/peanuts/import -B "$RUNNER_TEMP/a810-import-tests" -DCMAKE_BUILD_TYPE=Release
