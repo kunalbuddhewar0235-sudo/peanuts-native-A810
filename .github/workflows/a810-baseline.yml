@@ -139,6 +139,13 @@ jobs:
             -o "$RUNNER_TEMP/test-a810-drs"
           "$RUNNER_TEMP/test-a810-drs"
 
+      - name: Integrate live DRS feedback and Vulkan image-backing ledger
+        run: |
+          python3 device/a810/apply-live-runtime-governors.py
+          grep -q 'A810 DRS:' upstream/dm/gfx/vk_android/vka_exec.c
+          grep -q 'a810_image_ledger_add' upstream/dm/gfx/vk_android/vka_imgmem.c
+          grep -q 'rsc_q' upstream/dm/gfx/vk_android/vka_draw.c
+
       - name: Test A810 low-latency Vulkan submit policy
         run: |
           cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -I device/a810 \
