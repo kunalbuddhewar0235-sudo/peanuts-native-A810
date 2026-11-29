@@ -46,6 +46,18 @@ replace_once(nxapp,
         super.onCreate();
         PickedNup.install(this);
         dev.peanuts.ui.AppScreens.install(this);   // PEANUTS: the app's pages in other processes keep the second display's page (dev.peanuts.ui.AppScreens)
+        registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
+            @Override public void onActivityCreated(android.app.Activity activity, android.os.Bundle state) {}
+            @Override public void onActivityStarted(android.app.Activity activity) {}
+            @Override public void onActivityResumed(android.app.Activity activity) {
+                lastTrimLevel = 0;
+                publishMemorySample();
+            }
+            @Override public void onActivityPaused(android.app.Activity activity) {}
+            @Override public void onActivityStopped(android.app.Activity activity) {}
+            @Override public void onActivitySaveInstanceState(android.app.Activity activity, android.os.Bundle state) {}
+            @Override public void onActivityDestroyed(android.app.Activity activity) {}
+        });
     }
 }
 ''',
@@ -300,6 +312,8 @@ static int a810_vk_mem_reserve(const VkMemoryAllocateInfo *info, uint64_t bytes,
     if (android_ok && android.pss_bytes > rss) { rss = android.pss_bytes; rss_ok = 1; }
     uint64_t cap = a810_vk_env_mb("DM_VK_RUNTIME_CAP_MB", 4096);
     uint64_t reserve = a810_vk_env_mb("DM_VK_RUNTIME_RESERVE_MB", 1024);
+    if (android_ok && android.threshold_bytes > reserve)
+        reserve = android.threshold_bytes; /* never undercut Android's own low-memory threshold */
     int trim = android_ok ? android.trim_level : 0;
     if (trim >= 40 && cap) cap = cap - cap / 4;
     else if (trim >= 20 && cap) cap = cap - cap / 8;
