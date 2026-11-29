@@ -89,7 +89,7 @@ void mtl_set_frame(uint64_t f) {
     g_frame = f; vka_ctl_frame(f);
     {
         const char *on = getenv("DM_A810_DRS");
-        if (!g_a810_drs_init) { pn_drs_init(&g_a810_drs, on && !strcmp(on, "1")); g_a810_drs_init = 1; }
+        if (!g_a810_drs_init) { pn_drs_init(&g_a810_drs, !(on && !strcmp(on, "0"))); g_a810_drs_init = 1; }
         if (g_a810_drs.enabled) {
             uint64_t now = now_ns();
             double frame_ms = g_a810_drs_host_ns && now > g_a810_drs_host_ns ? (double)(now - g_a810_drs_host_ns) / 1e6 : 0.0;
