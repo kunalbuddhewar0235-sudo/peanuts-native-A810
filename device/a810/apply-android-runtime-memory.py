@@ -435,9 +435,13 @@ replace_once(runtime,
 '''    VLOG("A810 runtime memory governor: Android telemetry + Vulkan allocation/free dispatch hooked; unified cap=%llu MiB, Android reserve=%llu MiB; VK_EXT_memory_budget=%s",
 ''')
 replace_once(runtime,
-'''         (unsigned long long)(a810_vk_env_mb("DM_VK_RUNTIME_RESERVE_MB", 1024) >> 20));
+'''    VLOG("A810 runtime memory governor: Android telemetry + Vulkan allocation/free dispatch hooked; unified cap=%llu MiB, Android reserve=%llu MiB; VK_EXT_memory_budget=%s",
+         (unsigned long long)(a810_vk_env_mb("DM_VK_RUNTIME_CAP_MB", 4096) >> 20),
+         (unsigned long long)(a810_vk_env_mb("DM_VK_RUNTIME_RESERVE_MB", 1024) >> 20));
 ''',
-'''         (unsigned long long)(a810_vk_env_mb("DM_VK_RUNTIME_RESERVE_MB", 1024) >> 20),
+'''    VLOG("A810 runtime memory governor: Android telemetry + Vulkan allocation/free dispatch hooked; unified cap=%llu MiB, Android reserve=%llu MiB; VK_EXT_memory_budget=%s",
+         (unsigned long long)(a810_vk_env_mb("DM_VK_RUNTIME_CAP_MB", 4096) >> 20),
+         (unsigned long long)(a810_vk_env_mb("DM_VK_RUNTIME_RESERVE_MB", 1024) >> 20),
          V.mem_budget ? "enabled" : "unavailable (texture-cache fallback)");
 ''')
 
