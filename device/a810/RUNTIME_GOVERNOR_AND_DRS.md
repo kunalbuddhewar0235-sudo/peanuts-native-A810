@@ -10,6 +10,21 @@ Vulkan-allocation limits are independent to avoid double-counting; they are
 not a hard combined cap on every byte or a kernel-enforced Switch memory pool.
 Build and device verification are still required.
 
+## Guest physical-backing ledger foundation
+
+`guest-memory-ledger.c` is a thread-safe policy primitive for charging a
+physical backing allocation once even when CPU and GPU both reference it.
+It enforces a configurable guest limit, validates stable backing IDs and
+sizes, tracks CPU/GPU references independently, and releases the charge only
+after the final reference disappears. The strict C11 CI test covers shared
+CPU/GPU aliases and cap rejection.
+
+This is not yet connected to Horizon SVC memory allocation, NVN pool creation,
+the Vulkan placed-segment table, sparse physical pages, or the Android runtime.
+It must not be described as an active 4 GiB runtime cap until those allocation
+and release paths pass stable backing IDs and are tested for partial unmaps,
+pool aliases, pool joins, allocation failures, and teardown.
+
 ## Dynamic resolution controller
 The DRS controller implements enable/disable, 50%-100% scale, GPU busy/load and
 frame-time feedback, exponential smoothing, 8-frame hysteresis, 12-frame
