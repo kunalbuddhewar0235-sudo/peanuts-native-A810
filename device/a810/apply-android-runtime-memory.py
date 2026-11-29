@@ -317,12 +317,9 @@ static int a810_vk_mem_reserve(const VkMemoryAllocateInfo *info, uint64_t bytes,
         rss, rss_ok, available, avail_ok,
         a810_vk_mem_live_bytes, a810_vk_mem_pending_bytes,
         bytes, cap, reserve);
-    if (r == A810_MEM_ADMIT_OK && budget_state > 0) {
-        uint64_t pending = a810_vk_pending_by_heap[heap];
-        if (usage >= budget || pending > budget - usage ||
-            bytes > budget - usage - pending)
-            r = A810_MEM_ADMIT_GPU_BUDGET;
-    }
+    if (r == A810_MEM_ADMIT_OK && budget_state > 0)
+        r = a810_runtime_mem_heap_can_admit(
+            budget, usage, a810_vk_pending_by_heap[heap], bytes);
     if (r == A810_MEM_ADMIT_OK) {
         if (UINT64_MAX - a810_vk_mem_pending_bytes < bytes ||
             UINT64_MAX - a810_vk_pending_by_heap[heap] < bytes)
