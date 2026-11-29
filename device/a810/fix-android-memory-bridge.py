@@ -22,16 +22,20 @@ if not (UP / ".git").exists():
     raise SystemExit("upstream submodule is not initialized")
 
 native = UP / "android/app/src/main/java/dev/nxnative/android/Native.java"
-replace_once(
-    native,
-    "        loaded = titleId;\n",
-    "        loaded = titleId;\n"
-    "        NxApp.publishMemorySample(); // publish after nxhost/nxlaunch are loaded\n",
-)
-replace_once(
-    native,
-    "    static native int warmStatus();\n",
-    """    /** Android memory telemetry; ignored in launcher processes without a loaded game host. */
+native_source = native.read_text(encoding="utf-8")
+if "NxApp.publishMemorySample();" not in native_source:
+    replace_once(
+        native,
+        "        loaded = titleId;\n",
+        "        loaded = titleId;\n"
+        "        NxApp.publishMemorySample(); // publish after nxhost/nxlaunch are loaded\n",
+    )
+native_source = native.read_text(encoding="utf-8")
+if "memorySample(long available" not in native_source:
+    replace_once(
+        native,
+        "    static native int warmStatus();\n",
+        """    /** Android memory telemetry; ignored in launcher processes without a loaded game host. */
     static void memorySample(long available, long total, long threshold, long pss, int trim) {
         if (loaded == null) return;
         nativeMemorySample(available, total, threshold, pss, trim);
@@ -41,7 +45,7 @@ replace_once(
 
     static native int warmStatus();
 """,
-)
+    )
 
 jni = UP / "dm/peanuts/peanuts_jni.c"
 source = jni.read_text(encoding="utf-8")
@@ -52,7 +56,8 @@ if "Java_dev_nxnative_android_Native_memorySample" in source:
 nxapp = (UP / "android/app/src/main/java/dev/nxnative/android/NxApp.java").read_text(encoding="utf-8")
 if "Native.memorySample(mi.availMem" not in nxapp:
     raise SystemExit("NxApp does not publish the expected memory telemetry call")
-if "process.lastTrimLevel" not in nxapp or "process.trimMemoryLevel" in nxapp:
-    raise SystemExit("NxApp must use Android RunningAppProcessInfo.lastTrimLevel")
+if ("private volatile int lastTrimLevel;" not in nxapp or
+        "lastTrimLevel = level;" not in nxapp or "process.trimMemoryLevel" in nxapp):
+    raise SystemExit("NxApp must retain the valid ComponentCallbacks2 trim level")
 
 print("Android memory bridge verified: launcher-safe wrapper, post-load first sample, valid Android trim field, and matching JNI symbol.")
