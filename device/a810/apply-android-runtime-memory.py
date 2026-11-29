@@ -116,6 +116,11 @@ replace_once(native_java,
                                                   long pss, int trim);
 ''')
 
+# Publish the first sample immediately after the game host and JNI shim are loaded.
+replace_once(native_java,
+'''        loaded = titleId;\n''',
+'''        loaded = titleId;\n        NxApp.publishMemorySample();\n''')
+
 jni = UP / "dm/peanuts/peanuts_jni.c"
 replace_once(jni,
 '''#include <stddef.h>
