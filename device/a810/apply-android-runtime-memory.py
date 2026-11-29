@@ -46,18 +46,6 @@ replace_once(nxapp,
         super.onCreate();
         PickedNup.install(this);
         dev.peanuts.ui.AppScreens.install(this);   // PEANUTS: the app's pages in other processes keep the second display's page (dev.peanuts.ui.AppScreens)
-        registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
-            @Override public void onActivityCreated(android.app.Activity activity, android.os.Bundle state) {}
-            @Override public void onActivityStarted(android.app.Activity activity) {}
-            @Override public void onActivityResumed(android.app.Activity activity) {
-                lastTrimLevel = 0;
-                publishMemorySample();
-            }
-            @Override public void onActivityPaused(android.app.Activity activity) {}
-            @Override public void onActivityStopped(android.app.Activity activity) {}
-            @Override public void onActivitySaveInstanceState(android.app.Activity activity, android.os.Bundle state) {}
-            @Override public void onActivityDestroyed(android.app.Activity activity) {}
-        });
     }
 }
 ''',
@@ -70,6 +58,18 @@ replace_once(nxapp,
         instance = this;
         PickedNup.install(this);
         dev.peanuts.ui.AppScreens.install(this);   // PEANUTS: the app's pages in other processes keep the second display's page (dev.peanuts.ui.AppScreens)
+        registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
+            @Override public void onActivityCreated(android.app.Activity activity, android.os.Bundle state) {}
+            @Override public void onActivityStarted(android.app.Activity activity) {}
+            @Override public void onActivityResumed(android.app.Activity activity) {
+                lastTrimLevel = 0;
+                publishMemorySample();
+            }
+            @Override public void onActivityPaused(android.app.Activity activity) {}
+            @Override public void onActivityStopped(android.app.Activity activity) {}
+            @Override public void onActivitySaveInstanceState(android.app.Activity activity, android.os.Bundle state) {}
+            @Override public void onActivityDestroyed(android.app.Activity activity) {}
+        });
     }
 
     /** Called after libnxlaunch is loaded and on each Android memory-pressure callback. */
@@ -100,26 +100,6 @@ replace_once(nxapp,
     }
 }
 ''')
-
-native_java = UP / "android/app/src/main/java/dev/nxnative/android/Native.java"
-replace_once(native_java,
-'''        loaded = titleId;
-    }
-
-    /** Starts nxhost_main(args)''',
-'''        loaded = titleId;
-        NxApp.publishMemorySample();
-    }
-
-    /** Android process memory/trim telemetry. No-op until this process has loaded its native host. */
-    static void memorySample(long availableBytes, long totalBytes, long thresholdBytes, long pssBytes, int trimLevel) {
-        if (loaded != null) nativeMemorySample(availableBytes, totalBytes, thresholdBytes, pssBytes, trimLevel);
-    }
-
-    private static native void nativeMemorySample(long availableBytes, long totalBytes,
-                                                   long thresholdBytes, long pssBytes, int trimLevel);
-
-    /** Starts nxhost_main(args)''')
 
 jni = UP / "dm/peanuts/peanuts_jni.c"
 replace_once(jni,
