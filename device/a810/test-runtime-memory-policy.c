@@ -7,6 +7,7 @@ int main(void) {
     const uint64_t GiB = 1024ULL * MiB;
     const uint64_t cap = 4 * GiB, reserve = 1 * GiB;
 
+    /* The two 4 GiB limits are intentionally independent; this is not yet a unified guest-physical-memory cap. */
     /* RSS may already contain mapped Vulkan pages: do not add live Vulkan
        bytes to RSS a second time. Each independent ceiling still has room. */
     assert(a810_runtime_mem_can_admit(3*GiB,1,3*GiB,1,2*GiB,0,128*MiB,
