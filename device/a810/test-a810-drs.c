@@ -14,9 +14,10 @@ int main(void) {
     PnDrsSample fast={9.0f,5.0f,16.67f,25.0f};
     for(int i=0;i<120;i++) pn_drs_update(&d,&fast);
     assert(d.scale<=1.0f && d.scale>=0.50f && d.scale>lower);
+    float before_cpu_bound = d.scale;
     PnDrsSample cpu={30.0f,-1.0f,16.67f,-1.0f};
     for(int i=0;i<40;i++) pn_drs_update(&d,&cpu);
-    assert(d.scale>=0.50f);
+    assert(d.scale==before_cpu_bound);
     puts("A810 DRS controller tests passed");
     return 0;
 }
