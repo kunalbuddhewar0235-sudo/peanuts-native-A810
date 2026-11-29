@@ -80,9 +80,8 @@ edit("vka_exec.c",
      "DRS controller include")
 edit("vka_exec.c",
      "void mtl_set_frame(uint64_t f) {\n    g_frame = f; vka_ctl_frame(f);",
-     "double mtl_gpu_ms(uint64_t f);\\nvoid mtl_set_frame(uint64_t f) {\\n    g_frame = f; vka_ctl_frame(f);",
-     "DRS GPU timestamp declaration")
-     """static PnDrs g_a810_drs;
+     """double mtl_gpu_ms(uint64_t f);
+static PnDrs g_a810_drs;
 static int g_a810_drs_init;
 static uint64_t g_a810_drs_host_ns;
 void mtl_set_frame(uint64_t f) {
@@ -101,7 +100,8 @@ void mtl_set_frame(uint64_t f) {
                     .target_ms = 1000.0f / 30.0f, .gpu_load_pct = -1.0f };
                 float scale = pn_drs_update(&g_a810_drs, &sample);
                 uint32_t q = (uint32_t)(scale * 4.0f + 0.5f);
-                if (q < 2) q = 2; if (q > 4) q = 4;
+                if (q < 2) q = 2;
+                if (q > 4) q = 4;
                 if (q != vka_rs_q) {
                     VLOG("A810 DRS: frame %llu, %.1f ms CPU frame, %.1f ms GPU, scale %.3f -> Vulkan render-target factor %u/4",
                          (unsigned long long)f, frame_ms, gpu_ms, scale, q);
@@ -109,7 +109,9 @@ void mtl_set_frame(uint64_t f) {
                 }
             }
         }
-    }""",
+    }
+}
+""",
      "DRS frame feedback")
 # Existing controller uses a negative gpu_load_pct as unavailable; its gpu_known check is fixed by its own source in the project.
 # GPU timestamp retrieval is asynchronous and can legitimately return -1; no GPU evidence means no downscale.
