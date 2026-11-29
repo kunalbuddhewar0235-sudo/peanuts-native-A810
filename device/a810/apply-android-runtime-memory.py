@@ -440,7 +440,17 @@ replace_once(runtime,
 
 # Extend pure policy tests with the per-heap budget admission check.
 policy = ROOT / "device/a810/runtime-memory-policy.h"
-replace_once(policy,
+s_policy = read(policy)
+if "A810_MEM_ADMIT_GPU_BUDGET" not in s_policy:
+    if "A810_MEM_ADMIT_UNIFIED_CAP = -6" in s_policy:
+        replace_once(policy,
+'''    A810_MEM_ADMIT_UNIFIED_CAP = -6
+''',
+'''    A810_MEM_ADMIT_UNIFIED_CAP = -6,
+    A810_MEM_ADMIT_GPU_BUDGET = -7
+''')
+    else:
+        replace_once(policy,
 '''    A810_MEM_ADMIT_OVERFLOW = -5
 ''',
 '''    A810_MEM_ADMIT_OVERFLOW = -5,
