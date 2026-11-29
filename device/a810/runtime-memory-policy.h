@@ -25,7 +25,7 @@ static inline int a810_runtime_mem_can_admit(
         if (rss > cap || growth > cap - rss) return A810_MEM_ADMIT_PROCESS_CAP;
         if (vulkan_live > cap || growth > cap - vulkan_live) return A810_MEM_ADMIT_VULKAN_CAP;
     }
-    if (available <= reserve || request > available - reserve)
+    if (available <= reserve || growth > available - reserve)
         return A810_MEM_ADMIT_SYSTEM_RESERVE;
     return A810_MEM_ADMIT_OK;
 }
