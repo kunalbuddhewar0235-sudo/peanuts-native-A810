@@ -17,8 +17,8 @@ def edit(path, old, new, label):
 # It changes the existing NVN render-target scaler's factor at frame boundaries.
 p = ROOT / "vka.h"
 s = p.read_text()
-old = "uint32_t rsc, rs_no;"
-new = "uint32_t rsc, rs_no, rsc_q;"
+old = "uint8_t rsc, rs_no;"
+new = "uint8_t rsc, rs_no, rsc_q;"
 if new not in s:
     if old not in s: raise SystemExit("DRS: vka_img scale fields anchor missing")
     p.write_text(s.replace(old, new, 1))
