@@ -12,9 +12,9 @@ def read(path):
 
 def replace_once(path, old, new):
     s = read(path)
-    n = s.count(old)
-    if n == 0 and new in s:
+    if new in s:
         return
+    n = s.count(old)
     if n != 1:
         raise SystemExit(f"{path}: expected one exact integration anchor, found {n}: {old[:100]!r}")
     path.write_text(s.replace(old, new, 1), encoding="utf-8")
