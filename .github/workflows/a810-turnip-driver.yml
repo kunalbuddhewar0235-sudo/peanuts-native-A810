@@ -1,5 +1,6 @@
 name: Build optional A810 Turnip driver ZIP
 # The host APK enforces the unified process + VkDeviceMemory cap; this job validates the driver's reported heap-budget interface.
+# Keep this workflow path-triggered so the isolated Meson build is rerun after runtime-contract changes.
 
 on:
   pull_request:
