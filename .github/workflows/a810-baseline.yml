@@ -65,6 +65,14 @@ jobs:
             -o "$RUNNER_TEMP/test-process-cache-cap"
           "$RUNNER_TEMP/test-process-cache-cap"
 
+      - name: Integrate and test process-wide Vulkan allocation governor
+        run: |
+          python3 device/a810/apply-runtime-memory-governor.py
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            -I device/a810 device/a810/test-runtime-memory-policy.c \
+            -o "$RUNNER_TEMP/test-runtime-memory-policy"
+          "$RUNNER_TEMP/test-runtime-memory-policy"
+
       - name: Build and test native dump importer (XCI, NSP, NCZ and runtime reader)
         run: |
           cmake -S upstream/dm/peanuts/import -B "$RUNNER_TEMP/a810-import-tests" -DCMAKE_BUILD_TYPE=Release
