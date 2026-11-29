@@ -33,6 +33,8 @@ The **A810 Android baseline APK** workflow builds a debuggable test app from the
 4. Install the APK on the phone. It is a test build with its own app ID (`dev.nxnative.android.a810`), so it can sit beside another installation.
 5. Run **Graphics self-test** before loading a game. Share the resulting `selftest-*.log` using the app's Share log action.
 
+Direct game-file loading: the Android launcher accepts a supported plaintext NSP (NSP Box format) and reads it in place; it does not first write a separate .nup file. The current NSP reader does not decrypt retail/encrypted NSP content and refuses encrypted NCAs or patch-only NSPs. A game still needs a compatible prepared pack/shader library before Play can launch it. The build now runs the dedicated NSP regression suite in addition to the native importer tests.
+
 The APK is a baseline diagnostic build, not a claim that every game works on this device. The self-test needs no game dump, keys or firmware.
 
 The CI gate currently runs six native importer tests (including the XCI parser test), Vulkan texture-cache, low-RAM profile and Qualcomm shared-memory safety tests, Android API 31 and log-digest regressions, builds the on-device packer/shader translator, then builds and signature-verifies the ARM64 APK. These checks do not exercise launching a retail XCI in the Android UI or prove game compatibility; validate those separately on the phone.
