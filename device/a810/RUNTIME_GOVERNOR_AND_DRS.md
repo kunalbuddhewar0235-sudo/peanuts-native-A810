@@ -55,3 +55,12 @@ dynamic resolution scaling.
 
 Current status: DRS controller and CI regression test are implemented.
 Renderer hooks, setting persistence and real-device validation remain open.
+
+## Game-owned frame target integration
+
+The live Vulkan replay hook reads the effective frame target from the upstream NVN host's
+`nvn_game_fps()` on each frame. This follows the title's active frame limiter / present
+interval (including runtime changes) instead of imposing a global 30 FPS target. DRS
+compares frame and completed-GPU timing against that target. If the host cannot provide
+a valid target in the supported range, the sample is skipped rather than silently
+substituting a different cap. DRS does not change the game's FPS limiter.
