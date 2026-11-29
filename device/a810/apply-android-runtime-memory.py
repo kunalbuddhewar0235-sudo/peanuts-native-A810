@@ -101,6 +101,21 @@ replace_once(nxapp,
 }
 ''')
 
+# Add a guarded Java bridge: NxApp also exists in launcher/packer processes where libnxlaunch is not loaded.
+native_java = UP / "android/app/src/main/java/dev/nxnative/android/Native.java"
+replace_once(native_java,
+'''    private Native() {}\n''',
+'''    private Native() {}\n\n    /** Forward Android memory telemetry only after this process has loaded its native host. */
+    static synchronized void memorySample(long available, long total, long threshold,
+                                           long pss, int trim) {
+        if (loaded == null) return; // NxApp also runs in launcher/packer processes without a Vulkan host.
+        nativeMemorySample(available, total, threshold, pss, trim);
+    }
+
+    private static native void nativeMemorySample(long available, long total, long threshold,
+                                                  long pss, int trim);
+''')
+
 jni = UP / "dm/peanuts/peanuts_jni.c"
 replace_once(jni,
 '''#include <stddef.h>
@@ -157,6 +172,7 @@ static uint64_t a810_monotonic_ns(void) {
 }
 
 /* JNI calls this in the :game process. No Java objects or Android locks cross into the render thread. */
+__attribute__((visibility("default")))
 void nxhost_a810_memory_sample(uint64_t available, uint64_t total,
                                uint64_t threshold, uint64_t pss, int trim) {
     atomic_store_explicit(&g_available, available, memory_order_relaxed);
