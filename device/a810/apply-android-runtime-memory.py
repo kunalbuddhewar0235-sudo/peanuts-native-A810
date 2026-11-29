@@ -82,7 +82,7 @@ replace_once(nxapp,
         am.getMemoryInfo(mi);
         ActivityManager.RunningAppProcessInfo process = new ActivityManager.RunningAppProcessInfo();
         ActivityManager.getMyMemoryState(process);
-        int trim = Math.max(app.lastTrimLevel, process.trimMemoryLevel);
+        int trim = Math.max(app.lastTrimLevel, process.lastTrimLevel);
         long pssBytes = ((long) Debug.getPss()) * 1024L;
         Native.memorySample(mi.availMem, mi.totalMem, mi.threshold, pssBytes, trim);
     }
