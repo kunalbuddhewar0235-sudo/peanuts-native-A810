@@ -16,8 +16,8 @@ import re
 import sys
 from pathlib import Path
 
-UNIMPL = re.compile(r"NVN unimplemented function called:\\s*(nvn[A-Za-z0-9_]+)")
-FRAME = re.compile(r"^\\s*(\\d+)\\s+(nvn[A-Za-z0-9_]+)\\s+(\\d+)\\s*$")
+UNIMPL = re.compile(r"NVN unimplemented function called:\s*(nvn[A-Za-z0-9_]+)")
+FRAME = re.compile(r"^\s*(\d+)\s+(nvn[A-Za-z0-9_]+)\s+(\d+)\s*$")
 
 
 def analyse(tsv_text: str = "", log_text: str = "") -> dict:
@@ -26,7 +26,7 @@ def analyse(tsv_text: str = "", log_text: str = "") -> dict:
     unimplemented: set[str] = set()
 
     for line in tsv_text.splitlines():
-        if not line.strip() or line.lstrip().startswith("#") or line.lower().startswith("frame\\t"):
+        if not line.strip() or line.lstrip().startswith("#") or line.lower().startswith("frame\t"):
             continue
         match = FRAME.match(line)
         if not match:
@@ -70,7 +70,7 @@ def main() -> int:
     tsv = args.tsv.read_text(encoding="utf-8", errors="replace") if args.tsv else ""
     log = args.log.read_text(encoding="utf-8", errors="replace") if args.log else ""
     result = analyse(tsv, log)
-    rendered = json.dumps(result, indent=2, sort_keys=True) + "\\n"
+    rendered = json.dumps(result, indent=2, sort_keys=True) + "\n"
     if args.out:
         args.out.write_text(rendered, encoding="utf-8")
     else:
