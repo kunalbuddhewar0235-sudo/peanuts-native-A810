@@ -1,6 +1,6 @@
 # Android Memory Governor — Stability Design (Adreno 810)
 
-Status: policy-core prototype added; a process-aware soft retained-cache target is now wired into the Vulkan texture-cache pruning policy in the Android build overlay. A hard cap over every allocation in the process is still not implemented. The 4 GiB value is not a reserved allocation.
+Status: the Android build overlay now wires both a process-aware texture-cache retention target and a dispatch-wide Vulkan allocation admission governor. This is not a hard cap on every byte in the process: native CPU heaps, Java allocations, and allocations outside the replay's Vulkan dispatch are not directly intercepted. The 4 GiB value is not a reserved allocation.
 
 ## Goal
 
@@ -54,6 +54,18 @@ The A810 build overlay patches the pinned Vulkan replay's `vka_texlimit.h` and `
 - `DM_VK_PROCESS_CACHE_CAP_MB=0` disables this additional ceiling.
 
 This is a real runtime cache-retention control, but **not a hard 4 GiB process limit or an allocation gate**. It cannot prevent guest placed-memory pools, native heaps, stacks, shader compilation, staging allocations, or other non-texture allocations from taking the process above 4 GiB. The existing 512 MiB texture-cache floor and protected working set can also take precedence over the soft target. Do not describe this change as a total process-memory cap or guaranteed OOM prevention.
+
+## Implemented runtime slice: dispatch-wide Vulkan allocation admission
+
+The A810 overlay adds `a810_runtime_vk_memory.h` to the pinned Android Vulkan replay and installs wrappers around the device dispatch's `vkAllocateMemory` and `vkFreeMemory` immediately after device entry points are loaded.
+
+- Every Vulkan device-memory allocation made through that replay dispatch after installation is admitted and tracked by its exact `VkMemoryAllocateInfo.allocationSize`. This covers guest placed pools, image backing, scratch/staging buffers, and other replay allocations that use the shared dispatch table.
+- Concurrent requests are accounted as pending bytes before the driver call. Successful allocations move from pending to live accounting; failed allocations roll back; `vkFreeMemory` releases the matching live entry.
+- Before admitting growth, the hook samples process `VmRSS` from `/proc/self/status` and system `MemAvailable` from `/proc/meminfo`. Missing telemetry fails closed for new Vulkan allocations rather than being treated as unlimited memory.
+- Defaults are `DM_VK_RUNTIME_CAP_MB=4096` and `DM_VK_RUNTIME_RESERVE_MB=1024`. The 4 GiB limit is applied independently to process RSS and live Vulkan allocation bytes; the request must also fit above the Android available-memory reserve. Set either cap to `0` only for diagnostics, not as the normal profile.
+- A rejected request returns `VK_ERROR_OUT_OF_DEVICE_MEMORY` before calling the driver and logs the reason. The existing texture-cache governor remains responsible for its own fence-safe cache pruning.
+
+**Scope limitation:** RSS and Vulkan allocation bytes are deliberately not added together because RSS may already include mapped Vulkan pages. The two independent 4 GiB ceilings avoid that double-counting, but are not a mathematically exact combined 4 GiB cap. This hook is per runtime process, not a shared quota across multiple simultaneously running game processes. Native `malloc`/`new`, Java allocations, non-Vulkan driver internals, and Vulkan allocations made outside this dispatch are not directly accounted. The integration therefore improves real runtime admission control and diagnostics; it does not guarantee that total process memory can never exceed 4 GiB or prevent every OOM. An essential guest allocation rejected by the policy can still make a game fail to load, so title testing is required.
 
 ## Pressure states and actions
 
