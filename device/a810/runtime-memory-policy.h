@@ -8,11 +8,13 @@ enum {
     A810_MEM_ADMIT_PROCESS_CAP = -2,
     A810_MEM_ADMIT_VULKAN_CAP = -3,
     A810_MEM_ADMIT_SYSTEM_RESERVE = -4,
-    A810_MEM_ADMIT_OVERFLOW = -5
+    A810_MEM_ADMIT_OVERFLOW = -5,
+    A810_MEM_ADMIT_UNIFIED_CAP = -6
 };
 
-/* Independent ceilings avoid adding RSS to Vulkan bytes (which can double-count
- * mapped Vulkan allocations). Both observations must admit the new allocation. */
+/* Conservative unified process + GPU commitment ceiling. PSS/RSS can include some
+ * mapped GPU pages, so summing tracked VkDeviceMemory may double-count those pages;
+ * this intentionally fails early rather than exceeding the 4 GiB total commitment. */
 static inline int a810_runtime_mem_can_admit(
     uint64_t rss, int rss_valid,
     uint64_t available, int available_valid,
@@ -22,8 +24,10 @@ static inline int a810_runtime_mem_can_admit(
     if (UINT64_MAX - pending < request) return A810_MEM_ADMIT_OVERFLOW;
     uint64_t growth = pending + request;
     if (cap) {
-        if (rss > cap || growth > cap - rss) return A810_MEM_ADMIT_PROCESS_CAP;
-        if (vulkan_live > cap || growth > cap - vulkan_live) return A810_MEM_ADMIT_VULKAN_CAP;
+        if (UINT64_MAX - rss < vulkan_live) return A810_MEM_ADMIT_OVERFLOW;
+        uint64_t committed = rss + vulkan_live;
+        if (committed > cap || growth > cap - committed)
+            return A810_MEM_ADMIT_UNIFIED_CAP;
     }
     if (available <= reserve || growth > available - reserve)
         return A810_MEM_ADMIT_SYSTEM_RESERVE;
