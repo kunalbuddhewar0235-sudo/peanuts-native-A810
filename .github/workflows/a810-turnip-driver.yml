@@ -69,9 +69,9 @@ jobs:
             ccache clang lld pkg-config
           sudo apt-get build-dep -y mesa
 
-      - name: Build pinned glslang 12.2.0 required by Mesa A8XX
+      - name: Build pinned glslang 13.1.1 with Mesa-required --no-link support
         run: |
-          git clone --depth 1 --branch 12.2.0 --recurse-submodules \
+          git clone --depth 1 --branch 13.1.1 --recurse-submodules \
             https://github.com/KhronosGroup/glslang.git "$RUNNER_TEMP/glslang-src"
           cmake -S "$RUNNER_TEMP/glslang-src" -B "$RUNNER_TEMP/glslang-build" -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
