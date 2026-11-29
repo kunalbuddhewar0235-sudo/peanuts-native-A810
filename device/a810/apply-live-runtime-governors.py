@@ -79,8 +79,12 @@ edit("vka_exec.c",
      '#include "vka_warmnote.h"   // PEANUTS\n#include "../../../../device/a810/a810_drs.h"\n#include "../../../../device/a810/a810_drs.c"',
      "DRS controller include")
 edit("vka_exec.c",
-     '#include "../../../../device/a810/a810_drs.h"\\n#include "../../../../device/a810/a810_drs.c"',
-     '#include "../../../../device/a810/a810_drs.h"\\n#include "../../../../device/a810/a810_drs.c"\\nstatic PnDrs g_a810_drs;\\nstatic int g_a810_drs_init;\\nstatic uint64_t g_a810_drs_host_ns;\\ndouble mtl_gpu_ms(uint64_t f);',
+     '#include "../../../../device/a810/a810_drs.c"',
+     """#include "../../../../device/a810/a810_drs.c"
+static PnDrs g_a810_drs;
+static int g_a810_drs_init;
+static uint64_t g_a810_drs_host_ns;
+double mtl_gpu_ms(uint64_t f);""",
      "DRS controller state")
 edit("vka_exec.c",
      "g_frame = f; vka_ctl_frame(f);",
