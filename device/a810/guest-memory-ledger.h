@@ -2,6 +2,7 @@
 #define A810_GUEST_MEMORY_LEDGER_H
 #include <stdint.h>
 #include <stddef.h>
+#include <stdatomic.h>
 
 #define A810_GUEST_LEDGER_MAX_BACKINGS 1024u
 
@@ -33,6 +34,7 @@ typedef struct {
     uint64_t limit_bytes;
     uint64_t committed_bytes;
     uint32_t live_backings;
+    atomic_flag lock;
 } a810_guest_memory_ledger;
 
 void a810_guest_ledger_init(a810_guest_memory_ledger *ledger, uint64_t limit_bytes);
