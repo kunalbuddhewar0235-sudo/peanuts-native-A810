@@ -69,6 +69,20 @@ jobs:
             ccache clang lld pkg-config
           sudo apt-get build-dep -y mesa
 
+      - name: Build pinned glslang 12.2.0 required by Mesa A8XX
+        run: |
+          git clone --depth 1 --branch 12.2.0 --recurse-submodules \\
+            https://github.com/KhronosGroup/glslang.git "$RUNNER_TEMP/glslang-src"
+          cmake -S "$RUNNER_TEMP/glslang-src" -B "$RUNNER_TEMP/glslang-build" -G Ninja \\
+            -DCMAKE_BUILD_TYPE=Release \\
+            -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/glslang-install" \\
+            -DENABLE_OPT=OFF -DENABLE_HLSL=OFF -DENABLE_GLSLANG_BINARIES=ON \\
+            -DENABLE_SPVREMAPPER=OFF -DBUILD_TESTING=OFF
+          cmake --build "$RUNNER_TEMP/glslang-build" --parallel 2
+          cmake --install "$RUNNER_TEMP/glslang-build"
+          echo "$RUNNER_TEMP/glslang-install/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/glslang-install/bin/glslangValidator" --version
+
       - name: Install pinned Meson and Python build modules
         run: |
           python3 -m venv "$RUNNER_TEMP/a810-meson-venv"
