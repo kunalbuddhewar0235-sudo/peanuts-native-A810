@@ -39,7 +39,7 @@ edit("vka_resscale.inc",
      "im->w = n->w; im->h = n->h; im->pool_fit = n->pool_fit; im->rsc = (uint8_t)(up != 0); im->rsc_q = up ? vka_rs_q : 0;",
      "DRS scale swap")
 edit("vka_resscale.inc",
-     "if (im->rsc && im->rsc_q == vka_rs_q) return 1;   // already at the requested dynamic scale",
+     "if (im->rsc) return 1;   // (changes on the recording thread only, which is the one asking)",
      "if (im->rsc && im->rsc_q == vka_rs_q) return 1;   // already at the requested dynamic scale",
      "DRS scale-up request")
 edit("vka_draw.c",
