@@ -11,7 +11,7 @@ int main(void) {
             UINT64_C(3200) << 20, UINT64_C(128) << 20,
             UINT64_C(128) << 20, UINT64_C(640) << 20
         },
-        .address_bits = 38
+        .address_bits = 42
     };
     PnSwitchMemoryState s;
     assert(pn_switch_memory_init(&s, &c) == PN_MEM_OK);
