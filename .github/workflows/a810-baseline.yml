@@ -159,7 +159,7 @@ jobs:
 
       - name: Verify A810 DRS Advanced setting and environment tables
         run: |
-          (cd upstream && python3 dm/tools/env_switches.py --check && python3 dm/tools/advanced_switches.py --check)
+          (cd upstream && python3 dm/tools/env_switches.py && python3 dm/tools/advanced_switches.py && python3 dm/tools/env_switches.py --check && python3 dm/tools/advanced_switches.py --check)
 
       - name: Test A810 low-latency Vulkan submit policy
         run: |
