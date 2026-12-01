@@ -472,16 +472,17 @@ if "a810_runtime_mem_heap_can_admit" not in s:
     policy.write_text(s.replace("#endif\n", insert + "#endif\n"), encoding="utf-8")
 
 test = ROOT / "device/a810/test-runtime-memory-policy.c"
-replace_once(test,
-'''    assert(a810_runtime_mem_can_admit(3*GiB,1,3*GiB,1,2*GiB,0,128*MiB,
-                                      cap,cap,reserve) == A810_MEM_ADMIT_OK);
-''',
-'''    assert(a810_runtime_mem_can_admit(2*GiB,1,3*GiB,1,2*GiB,0,1,
-                                      cap,cap,reserve) == A810_MEM_ADMIT_OK);
-    assert(a810_runtime_mem_heap_can_admit(2*GiB,1*GiB,256*MiB,128*MiB) == A810_MEM_ADMIT_OK);
+test_source = read(test)
+if "a810_runtime_mem_heap_can_admit" not in test_source:
+    anchor = '''    assert(a810_runtime_bytes_or_default(512*MiB, cap) == 512*MiB);
+'''
+    addition = anchor + '''    assert(a810_runtime_mem_heap_can_admit(2*GiB,1*GiB,256*MiB,128*MiB) == A810_MEM_ADMIT_OK);
     assert(a810_runtime_mem_heap_can_admit(2*GiB,1900*MiB,64*MiB,128*MiB) == A810_MEM_ADMIT_GPU_BUDGET);
     assert(a810_runtime_mem_heap_can_admit(0,0,0,1) == A810_MEM_ADMIT_GPU_BUDGET);
-''')
+'''
+    if test_source.count(anchor) != 1:
+        raise SystemExit(f"{test}: expected one zero-default assertion anchor, found {test_source.count(anchor)}")
+    test.write_text(test_source.replace(anchor, addition, 1), encoding="utf-8")
 
 # The runtime overlay was copied before this script ran; refresh its build-tree copies after
 # adding Android telemetry and the heap-budget admission check.
