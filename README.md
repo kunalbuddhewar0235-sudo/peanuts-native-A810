@@ -46,7 +46,7 @@ The repository also builds an optional Android ARM64/KGSL Mesa Turnip driver ZIP
 - Android ARM64, Nothing Phone 3a.
 - Snapdragon 7s Gen 3, Adreno 810.
 - 8 GB physical RAM.
-- Stability first; any 4 GB working-set goal is a measured target, not a fixed guest-memory limit or guaranteed allocation.
+- Stability first; the requested emulator/game-process memory target is 5 GB maximum working set. Treat this as a measured target, not a guaranteed Android RSS cap; Vulkan/driver allocations and Android process accounting must be measured separately.
 - Upstream's published Android requirements list 12 GB RAM or more; this phone has 8 GB, so it is below the currently documented memory target. Treat every game result as experimental and avoid increasing memory budgets without evidence.
 - Adreno 810 Vulkan features and limits must be captured on the phone before changing translator answers, descriptor alignment, subgroup assumptions or shared-memory limits.
 
