@@ -24,7 +24,7 @@ typedef enum {
 typedef struct {
     uint64_t guest_ram_bytes;
     uint64_t pool_bytes[PN_SWITCH_POOL_COUNT];
-    uint8_t address_bits; /* 32, 36 or 38 */
+    uint8_t address_bits; /* Switch 1: 32, 36, 39; 42-bit VA from 23.0.0+ */
 } PnSwitchMemoryConfig;
 
 typedef struct {

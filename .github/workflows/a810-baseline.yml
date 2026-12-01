@@ -20,7 +20,7 @@ permissions:
 
 concurrency:
   group: a810-baseline-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -74,6 +74,13 @@ jobs:
             -o "$RUNNER_TEMP/test-runtime-memory-policy"
           "$RUNNER_TEMP/test-runtime-memory-policy"
 
+      - name: Test unified guest CPU and GPU physical-backing ledger
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -pthread -I device/a810 \
+            device/a810/guest-memory-ledger.c device/a810/test-guest-memory-ledger.c \
+            -o "$RUNNER_TEMP/test-guest-memory-ledger"
+          "$RUNNER_TEMP/test-guest-memory-ledger"
+
       - name: Integrate Android ActivityManager, PSS, trim callbacks and Vulkan heap admission
         run: |
           python3 device/a810/apply-android-runtime-memory.py
@@ -117,6 +124,49 @@ jobs:
             device/a810/switch_guest_memory.c device/a810/test-switch-guest-memory.c \
             -o "$RUNNER_TEMP/test-switch-guest-memory"
           "$RUNNER_TEMP/test-switch-guest-memory"
+
+      - name: Test driver-independent Switch graphics IR
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -I device/a810 \
+            device/a810/a810_graphics_ir.c device/a810/test-a810-graphics-ir.c \
+            -o "$RUNNER_TEMP/test-a810-graphics-ir"
+          "$RUNNER_TEMP/test-a810-graphics-ir"
+
+      - name: Test A810 automatic dynamic-resolution controller
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -I device/a810 \
+            device/a810/a810_drs.c device/a810/test-a810-drs.c \
+            -o "$RUNNER_TEMP/test-a810-drs"
+          "$RUNNER_TEMP/test-a810-drs"
+
+      - name: Test native Vulkan render-target scale geometry
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            upstream/dm/host/tests/t_android_resscale.c \
+            -o "$RUNNER_TEMP/test-android-resscale"
+          "$RUNNER_TEMP/test-android-resscale"
+
+      - name: Verify DRS follows the game's effective FPS target
+        run: python3 device/a810/test-drs-game-fps-contract.py
+
+      - name: Integrate live DRS feedback and Vulkan image-backing ledger
+        run: |
+          python3 -m py_compile device/a810/apply-live-runtime-governors.py
+          python3 device/a810/apply-live-runtime-governors.py
+          grep -q 'A810 DRS:' upstream/dm/gfx/vk_android/vka_exec.c
+          grep -q 'a810_image_ledger_add' upstream/dm/gfx/vk_android/vka_imgmem.c
+          grep -q 'rsc_q' upstream/dm/gfx/vk_android/vka_draw.c
+
+      - name: Verify A810 DRS Advanced setting and environment tables
+        run: |
+          (cd upstream && python3 dm/tools/env_switches.py --check && python3 dm/tools/advanced_switches.py --check)
+
+      - name: Test A810 low-latency Vulkan submit policy
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -I device/a810 \
+            device/a810/a810_submit_policy.c device/a810/test-a810-submit-policy.c \
+            -o "$RUNNER_TEMP/test-a810-submit-policy"
+          "$RUNNER_TEMP/test-a810-submit-policy"
 
       - name: Set up Java 17
         uses: actions/setup-java@v5

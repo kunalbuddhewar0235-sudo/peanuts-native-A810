@@ -11,7 +11,7 @@ int main(void) {
             UINT64_C(3200) << 20, UINT64_C(128) << 20,
             UINT64_C(128) << 20, UINT64_C(640) << 20
         },
-        .address_bits = 38
+        .address_bits = 42
     };
     PnSwitchMemoryState s;
     assert(pn_switch_memory_init(&s, &c) == PN_MEM_OK);
@@ -23,7 +23,7 @@ int main(void) {
     assert(pn_switch_pool_release(&s, PN_POOL_APPLET, 17 << 20) == PN_MEM_INVALID);
     assert(pn_switch_pool_release(&s, PN_POOL_APPLET, 16 << 20) == PN_MEM_OK);
     assert(pn_switch_guest_range_valid(&c, (UINT64_C(1) << 37), 4096));
-    assert(!pn_switch_guest_range_valid(&c, (UINT64_C(1) << 38) - 4, 8));
+    assert(!pn_switch_guest_range_valid(&c, (UINT64_C(1) << 42) - 4, 8));
     assert(!pn_switch_guest_range_valid(&c, 0, 0));
     PnSwitchMemoryConfig bad = c; bad.address_bits = 40;
     assert(pn_switch_memory_init(&s, &bad) == PN_MEM_INVALID);
