@@ -8,7 +8,7 @@ on:
       - "upstream"
       - "device/a810/**"
   push:
-    branches: [main, a810/android-memory-governor-design]
+    branches: [main, a810/android-memory-governor-design, build/a810-optimized-single-run]
     paths:
       - ".github/workflows/a810-baseline.yml"
       - "upstream"

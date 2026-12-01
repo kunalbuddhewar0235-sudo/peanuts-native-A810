@@ -153,19 +153,19 @@ p.write_text(s)
 
 def append_tsv_row(path, row, label):
     lines = path.read_text(encoding="utf-8").splitlines()
-    name = row.split("\\t", 1)[0]
-    found = [line for line in lines if line and not line.startswith("#") and line.split("\\t", 1)[0] == name]
+    name = row.split("\t", 1)[0]
+    found = [line for line in lines if line and not line.startswith("#") and line.split("\t", 1)[0] == name]
     if found:
         if found != [row]:
             raise SystemExit(f"{label}: conflicting existing row for {name}: {found}")
         return
-    path.write_text("\\n".join(lines + [row]) + "\\n", encoding="utf-8")
+    path.write_text("\n".join(lines + [row]) + "\n", encoding="utf-8")
 
 # Expose the opt-in as a persistent per-game Advanced setting in the APK.
 append_tsv_row(Path("upstream/docs/env_switches.tsv"),
-               "DM_A810_DRS\\tswitch\\t1 enables optional A810 GPU-time-driven render-target scaling; default 0 preserves game-native resolution changes",
+               "DM_A810_DRS\tswitch\t1 enables optional A810 GPU-time-driven render-target scaling; default 0 preserves game-native resolution changes",
                "A810 DRS environment table")
 append_tsv_row(Path("upstream/docs/advanced_settings.tsv"),
-               "DM_A810_DRS\\tadvanced\\tGraphics\\tAdaptive resolution\\tGPU-bound games miss their frame-time target\\ttoggle\\tOff=0;On=1\\tOff (game-native resolution)\\tgame\\tExperimental: test each game; scaling can reduce image quality\\t\\t\\t\\t",
+               "DM_A810_DRS\tadvanced\tGraphics\tAdaptive resolution\tGPU-bound games miss their frame-time target\ttoggle\tOff=0;On=1\tOff (game-native resolution)\tgame\tExperimental: test each game; scaling can reduce image quality\t\t\t\t",
                "A810 DRS Advanced setting")
 print("Applied live A810 DRS frame-feedback and Vulkan image-backing ledger hooks.")
