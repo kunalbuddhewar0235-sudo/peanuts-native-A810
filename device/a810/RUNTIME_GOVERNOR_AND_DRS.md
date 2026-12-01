@@ -25,42 +25,42 @@ It must not be described as an active 4 GiB runtime cap until those allocation
 and release paths pass stable backing IDs and are tested for partial unmaps,
 pool aliases, pool joins, allocation failures, and teardown.
 
-## Dynamic resolution controller
-The DRS controller implements enable/disable, 50%-100% scale, GPU busy/load and
-frame-time feedback, exponential smoothing, 8-frame hysteresis, 12-frame
-cooldown and 2.5 percentage-point scale steps. It does not impose an FPS limit;
-it consumes the game's measured cadence. It avoids downscaling CPU-bound frames
-when GPU telemetry is unavailable.
+## Native DRS compatibility and optional adaptive DRS
 
-The controller is a policy primitive, not yet connected to NVN render-target
-creation, Vulkan image dimensions, viewport/scissor semantics or presentation.
-The renderer must scale eligible offscreen game render targets and upscale into
-the existing presentation surface. Resizing the Android swapchain alone is not
-dynamic resolution scaling.
+The Vulkan replay keeps the game's requested NVN render-target dimensions as the
+default. The A810 overlay's adaptive controller is **off by default** so a
+title's own dynamic-resolution decisions are not overridden. The game may
+continue changing its render-target dimensions as its own DRS logic requests.
 
-## Required production integration gates
-1. Feed completed-frame GPU busy time/load and frame duration into the
-   controller from the Android Vulkan replay.
-2. Identify eligible offscreen render targets. Preserve guest logical sizes,
-   viewport/scissor, depth/stencil, MSAA, resolve, mip, copy, readback and
-   shader-visible size semantics.
-3. Apply scale to render-target allocation dimensions and upscale into the
-   unchanged presentation surface.
-4. Add a persistent user setting; default disabled until device tests pass.
-5. Test 50%, intermediate and 100% scales, rapid load transitions, thermal
-   throttling, CPU-bound frames, missing GPU counters, orientation and app
-   lifecycle.
-6. Test Qualcomm System Vulkan first, then Turnip separately on the Nothing
-   Phone 3a. A successful compile is not proof of correct rendered output.
+A persistent per-game Advanced setting, **Graphics → Adaptive resolution**,
+controls the optional A810 scaler:
 
-Current status: DRS controller and CI regression test are implemented.
-Renderer hooks, setting persistence and real-device validation remain open.
+- Off (default): preserve game-native render-target resolution changes.
+- On: set `DM_A810_DRS=1` to enable optional GPU-time-driven scaling of
+  eligible offscreen colour/depth targets between 50% and 100%.
+- The controller reads the game's effective FPS target from
+  `nvn_game_fps()`; it does not impose a global 30/60 FPS cap.
+- It uses completed GPU timestamp data and host frame duration, smoothing,
+  eight-frame hysteresis, a twelve-frame cooldown and 2.5-point scale steps.
+- When GPU timing is unavailable, it does not downscale based only on slow CPU
+  frames. Ineligible render targets remain at native dimensions.
 
-## Game-owned frame target integration
+The live integration is in the A810 overlay applied to `vka_exec.c`,
+`vka_draw.c`, `vka_tex.c` and `vka_resscale.inc`. Image-scale transitions
+preserve image ownership and defer old backing destruction until outstanding
+GPU work has completed. The unit tests validate controller arithmetic and
+resolution-scale geometry; a successful APK build does **not** prove that
+every game's native DRS path or adaptive image transitions are correct on the
+Nothing Phone 3a. Device capture/replay and game testing are still required.
 
-The live Vulkan replay hook reads the effective frame target from the upstream NVN host's
-`nvn_game_fps()` on each frame. This follows the title's active frame limiter / present
-interval (including runtime changes) instead of imposing a global 30 FPS target. DRS
-compares frame and completed-GPU timing against that target. If the host cannot provide
-a valid target in the supported range, the sample is skipped rather than silently
-substituting a different cap. DRS does not change the game's FPS limiter.
+## Memory and performance boundaries
+
+The 4 GiB RSS ceiling and 4 GiB tracked Vulkan-allocation ceiling are separate
+admission checks, not a single hard 4 GiB total-process cap. They do not account
+for every Java/native allocation or every allocation inside Android's driver.
+The guest physical-backing ledger remains a policy primitive and image-backing
+diagnostic, not an integrated hard cap on all Horizon guest pools.
+
+The low-latency submission predicate is unit-tested but is not wired into live
+command submission. No CPU/GPU throughput gain is claimed without same-scene
+measurements on the target phone.

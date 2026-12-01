@@ -20,7 +20,7 @@ permissions:
 
 concurrency:
   group: a810-baseline-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -139,6 +139,13 @@ jobs:
             -o "$RUNNER_TEMP/test-a810-drs"
           "$RUNNER_TEMP/test-a810-drs"
 
+      - name: Test native Vulkan render-target scale geometry
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            upstream/dm/host/tests/t_android_resscale.c \
+            -o "$RUNNER_TEMP/test-android-resscale"
+          "$RUNNER_TEMP/test-android-resscale"
+
       - name: Verify DRS follows the game's effective FPS target
         run: python3 device/a810/test-drs-game-fps-contract.py
 
@@ -149,6 +156,10 @@ jobs:
           grep -q 'A810 DRS:' upstream/dm/gfx/vk_android/vka_exec.c
           grep -q 'a810_image_ledger_add' upstream/dm/gfx/vk_android/vka_imgmem.c
           grep -q 'rsc_q' upstream/dm/gfx/vk_android/vka_draw.c
+
+      - name: Verify A810 DRS Advanced setting and environment tables
+        run: |
+          (cd upstream && python3 dm/tools/env_switches.py --check && python3 dm/tools/advanced_switches.py --check)
 
       - name: Test A810 low-latency Vulkan submit policy
         run: |

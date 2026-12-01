@@ -92,7 +92,12 @@ edit("vka_exec.c",
      """g_frame = f; vka_ctl_frame(f);
     {
         const char *on = getenv("DM_A810_DRS");
-        if (!g_a810_drs_init) { pn_drs_init(&g_a810_drs, !(on && !strcmp(on, "0"))); g_a810_drs_init = 1; }
+        int drs_on = on && !strcmp(on, "1");  // opt-in only: preserve game-native resolution changes by default
+        if (!g_a810_drs_init) {
+            pn_drs_init(&g_a810_drs, drs_on);
+            g_a810_drs_init = 1;
+            VLOG("A810 DRS: %s (set DM_A810_DRS=1 in this game's Advanced settings to enable)", drs_on ? "enabled" : "disabled by default; game-native resolution");
+        }
         if (g_a810_drs.enabled) {
             uint64_t now = now_ns();
             double frame_ms = g_a810_drs_host_ns && now > g_a810_drs_host_ns ? (double)(now - g_a810_drs_host_ns) / 1e6 : 0.0;
@@ -146,4 +151,21 @@ s=s.replace("if (last == 1) vk.vkFreeMemory(V.dev, m->dm, NULL);", "if (last == 
 s=s.replace("if (!m->blk) {\n        vk.vkFreeMemory(V.dev, m->dm, NULL);", "if (!m->blk) {\n        if (m->size) a810_image_ledger_drop(m->dm);\n        vk.vkFreeMemory(V.dev, m->dm, NULL);", 1)
 p.write_text(s)
 
+def append_tsv_row(path, row, label):
+    lines = path.read_text(encoding="utf-8").splitlines()
+    name = row.split("\\t", 1)[0]
+    found = [line for line in lines if line and not line.startswith("#") and line.split("\\t", 1)[0] == name]
+    if found:
+        if found != [row]:
+            raise SystemExit(f"{label}: conflicting existing row for {name}: {found}")
+        return
+    path.write_text("\\n".join(lines + [row]) + "\\n", encoding="utf-8")
+
+# Expose the opt-in as a persistent per-game Advanced setting in the APK.
+append_tsv_row(Path("upstream/docs/env_switches.tsv"),
+               "DM_A810_DRS\\tswitch\\t1 enables optional A810 GPU-time-driven render-target scaling; default 0 preserves game-native resolution changes",
+               "A810 DRS environment table")
+append_tsv_row(Path("upstream/docs/advanced_settings.tsv"),
+               "DM_A810_DRS\\tadvanced\\tGraphics\\tAdaptive resolution\\tGPU-bound games miss their frame-time target\\ttoggle\\tOff=0;On=1\\tOff (game-native resolution)\\tgame\\tExperimental: test each game; scaling can reduce image quality\\t\\t\\t\\t",
+               "A810 DRS Advanced setting")
 print("Applied live A810 DRS frame-feedback and Vulkan image-backing ledger hooks.")
