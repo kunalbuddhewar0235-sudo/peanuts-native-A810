@@ -57,7 +57,7 @@ The Android port takes over the guest NVN entry points and replays their recorde
 
 ## Device-specific memory profile\n\nThe target has 8 GiB physical RAM and an Adreno 810 unified-memory Vulkan path; it must not be treated like a phone with dedicated VRAM. The current Luigi's Mansion 3 overlay uses `low_ram_place_part_mb=256` and `low_ram_img_cache_max_mb=1024`. These are per-title Android low-RAM hooks, not fixed allocations. The image-cache limit continues to be constrained by measured `MemAvailable`, Vulkan heap budget/usage and PSI. The guest Switch app-pool and heap profile remain unchanged.\n\n## Adaptive memory policy
 
-Use adaptive allocation rather than a fixed 4 GB ceiling. Every allocation must remain bounded by measured Android process headroom and Vulkan heap budget; reported free RAM is not automatically available to the app.
+Use adaptive allocation to meet the requested 5 GB maximum emulator/game-process working-set target. The target is not yet a verified hard cap; enforce it only through coordinated, measured subsystem budgets, not by blindly capping guest address space or Vulkan allocations. Every allocation must remain bounded by measured Android process headroom and Vulkan heap budget; reported free RAM is not automatically available to the app.
 
 Track these separately:
 - Vulkan device-local allocations and image/pipeline caches;
