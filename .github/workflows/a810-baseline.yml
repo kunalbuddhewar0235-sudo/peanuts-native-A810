@@ -25,7 +25,7 @@ concurrency:
 jobs:
   build:
     name: Build A810 graphics-translation test APK
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - name: Check out project and pinned upstream
@@ -33,6 +33,11 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
+
+      - name: Install Linux build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh ninja-build zip unzip
 
       - name: Apply and verify audited compiler cleanups
         run: python3 device/a810/apply-compiler-cleanups.py
@@ -201,7 +206,7 @@ jobs:
 
       - name: Configure Android SDK and install pinned build tools
         run: |
-          SDK_ROOT="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
@@ -210,7 +215,7 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null
           "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
-          if ! command -v ninja >/dev/null 2>&1; then brew install ninja; fi
+          command -v ninja
 
       - name: Run Android API 31, log-digest and GPU-driver integration tests
         working-directory: upstream
