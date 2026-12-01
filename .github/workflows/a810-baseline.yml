@@ -2,6 +2,12 @@ name: A810 Android baseline APK
 
 on:
   workflow_dispatch:
+    inputs:
+      build_turnip:
+        description: 'Also build the optional experimental Turnip driver (uses extra Actions minutes)'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -216,6 +222,7 @@ jobs:
 
 
   turnip-driver:
+    if: ${{ inputs.build_turnip == true }}
     name: Build optional Adreno 810 Turnip driver
     runs-on: ubuntu-24.04
     timeout-minutes: 180
