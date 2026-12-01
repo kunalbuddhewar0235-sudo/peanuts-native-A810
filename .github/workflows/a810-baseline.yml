@@ -3,7 +3,7 @@ name: A810 Android baseline APK
 on:
   # One user-authorized baseline build when this workflow is updated; ordinary source commits stay manual.
   push:
-    branches: [main]
+    branches: [main, "fix/a810-graphics-compatibility-audit"]
     paths:
       - '.github/workflows/a810-baseline.yml'
   workflow_dispatch:
@@ -33,6 +33,13 @@ jobs:
           submodules: recursive
           persist-credentials: false
 
+      - name: Apply and test NVN engine checked-range hardening
+        run: |
+          python3 device/a810/apply-engine-hardening.py
+          cc -std=c11 -O2 -Wall -Wextra -Werror -I upstream/dm/gfx/nvn \
+            device/a810/test-nvn-range.c -o "$RUNNER_TEMP/test-nvn-range"
+          "$RUNNER_TEMP/test-nvn-range"
+
       - name: Apply and verify audited compiler cleanups
         run: python3 device/a810/apply-compiler-cleanups.py
 
@@ -51,9 +58,15 @@ jobs:
           assert profiles, "no original-Switch game profiles found"
           for profile in profiles:
               rows = profile.read_text(encoding="utf-8").splitlines()
-              for key in ("low_ram_place_part_mb", "low_ram_img_cache_max_mb"):
+              for key in ("low_ram_place_part_mb", "low_ram_img_cache_max_mb", "low_ram_app_pool_mb"):
                   found = [line for line in rows if line.split("\t", 1)[0] == key]
                   assert len(found) == 1, f"{profile}: expected one {key}, got {found}"
+              app_pool_rows = [line for line in rows if line.split("\t", 1)[0] == "app_pool"]
+              app_rows = [line for line in rows if line.split("\t", 1)[0] == "low_ram_app_pool_mb"]
+              assert len(app_pool_rows) == 1 and len(app_rows) == 1, f"{profile}: app_pool policy missing or duplicated"
+              app_pool = int(app_pool_rows[0].split("\t", 1)[1], 0) // (1024 * 1024)
+              app_limit = int(app_rows[0].split("\t", 1)[1])
+              assert 1024 <= app_limit < app_pool, f"{profile}: low_ram_app_pool_mb must be >=1024 and below app_pool"
           print(f"Verified A810 low-RAM policy in all {len(profiles)} game profiles.")
           PY
 
