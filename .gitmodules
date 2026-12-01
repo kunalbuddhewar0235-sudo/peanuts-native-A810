@@ -1,4 +1,4 @@
 [submodule "upstream"]
 	path = upstream
-	url = https://github.com/igawa6/peanuts-native.git
+	url = https://github.com/kunalbuddhewar0235-sudo/peanuts-native.git
 	branch = main
