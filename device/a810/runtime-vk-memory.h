@@ -27,7 +27,7 @@ static uint64_t a810_vk_env_mb(const char *name, uint64_t fallback) {
     char *end = NULL;
     unsigned long long n = strtoull(v, &end, 10);
     if (end == v || *end || n > UINT64_MAX / (1024ULL * 1024ULL)) return fallback;
-    return (uint64_t)n * 1024ULL * 1024ULL;
+    return a810_runtime_bytes_or_default((uint64_t)n * 1024ULL * 1024ULL, fallback);
 }
 
 static int a810_vk_read_kb(const char *path, const char *key, uint64_t *bytes) {

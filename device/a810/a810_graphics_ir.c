@@ -1,6 +1,16 @@
 #include "a810_graphics_ir.h"
-static const A810IrResource *find_resource(const A810IrResource *r,size_t n,A810IrResourceId id) {
- if(!r||!id)return NULL; for(size_t i=0;i<n;i++)if(r[i].id==id)return &r[i]; return NULL;
+static const A810IrResource *find_resource(const A810IrResource *r,
+                                               size_t n,
+                                               A810IrResourceId id) {
+    if (!r || !id)
+        return NULL;
+
+    for (size_t i = 0; i < n; ++i) {
+        if (r[i].id == id)
+            return &r[i];
+    }
+
+    return NULL;
 }
 void a810_ir_validator_init(A810IrValidator *v){if(v)*v=(A810IrValidator){0};}
 A810IrResult a810_ir_validate_resource(const A810IrResource *r){

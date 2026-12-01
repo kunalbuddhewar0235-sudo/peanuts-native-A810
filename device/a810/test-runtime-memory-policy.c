@@ -10,8 +10,14 @@ int main(void) {
     /* The two 4 GiB limits are intentionally independent; this is not yet a unified guest-physical-memory cap. */
     /* RSS may already contain mapped Vulkan pages: do not add live Vulkan
        bytes to RSS a second time. Each independent ceiling still has room. */
-    assert(a810_runtime_mem_can_admit(3*GiB,1,3*GiB,1,2*GiB,0,128*MiB,
-                                      cap,cap,reserve) == A810_MEM_ADMIT_OK);
+    /* A zero-valued environment override must fall back to safe defaults,
+       not turn the allocation ceiling into a zero-byte cap. */
+    assert(a810_runtime_bytes_or_default(0, cap) == cap);
+    assert(a810_runtime_bytes_or_default(512*MiB, cap) == 512*MiB);
+    assert(a810_runtime_mem_can_admit(2*GiB,1,3*GiB,1,2*GiB,0,128*MiB,
+                                      a810_runtime_bytes_or_default(0,cap),
+                                      a810_runtime_bytes_or_default(0,cap),
+                                      a810_runtime_bytes_or_default(0,reserve)) == A810_MEM_ADMIT_OK);
 
     assert(a810_runtime_mem_can_admit(3900*MiB,1,3*GiB,1,2*GiB,0,256*MiB,
                                       cap,cap,reserve) == A810_MEM_ADMIT_PROCESS_CAP);

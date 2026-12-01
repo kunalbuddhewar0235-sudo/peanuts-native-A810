@@ -36,4 +36,12 @@ static inline int a810_runtime_mem_can_admit(
         return A810_MEM_ADMIT_SYSTEM_RESERVE;
     return A810_MEM_ADMIT_OK;
 }
+/* A configured zero must not silently disable the runtime safety budget.
+ * Zero-valued environment overrides are treated as unset and normalized to
+ * the conservative configured limit; do not use zero to bypass admission checks. */
+static inline uint64_t a810_runtime_bytes_or_default(uint64_t configured_bytes,
+                                                      uint64_t fallback_bytes) {
+    return configured_bytes ? configured_bytes : fallback_bytes;
+}
+
 #endif
