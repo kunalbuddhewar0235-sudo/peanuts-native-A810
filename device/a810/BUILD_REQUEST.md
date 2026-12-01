@@ -8,6 +8,22 @@ This is the build contract for one manually dispatched A810 Android baseline wor
 - Android ARM64, 8 GB physical RAM.
 - Requested game/guest-runtime compatibility budget: up to 4 GB where the title permits it. This is not a physical-RAM partition or a hard process RSS cap. Remaining RAM is headroom for Android, the running APK, Vulkan/driver allocations and other services. APK installation files occupy storage, not RAM.
 
+## Firmware reverse-engineering evidence and host mapping
+
+Research source: [Switch firmware reverse-engineering report (23.5.0)](https://github.com/kunalbuddhewar0235-sudo/switch-runtime-android/blob/main/switch-firmware-complete-reverse-engineering.json) and its [derived optimization notes](https://github.com/kunalbuddhewar0235-sudo/switch-runtime-android/blob/main/docs/FIRMWARE_DERIVED_OPTIMIZATIONS.md).
+
+The report records a Horizon kernel zeroing path using `DC ZVA` at 64-byte steps, plus cache-range maintenance rounded to 64-byte boundaries and followed by `DSB SY`. Treat these as evidence about the guest Tegra/Horizon implementation, not as a specification of the Snapdragon host's cache geometry or permissions.
+
+- Keep compatible guest AArch64 code native. Preserve architectural ordering and visibility at SVC/ABI boundaries; do not add a general CPU interpreter or JIT.
+- Do not issue privileged cache-maintenance instructions such as `DC ZVA`, `DC CVAC`, `DC CIVAC`, `DC IVAC`, `IC IVAU`, or guest cache-identification-register accesses directly from Android userspace.
+- Let Android/Linux provide anonymous-page zero initialization and demand paging. Avoid eager full-range zeroing when the guest-visible contract is already satisfied by fresh anonymous mappings.
+- Keep GPU synchronization in Vulkan: barriers, semaphores/timeline operations, fences, queue ordering and resource lifetime. Tegra cache-maintenance sequences are not substitutes for Vulkan synchronization on Adreno.
+- Keep Maxwell/Ampere shader translation in the existing prepare-time SPIR-V pipeline. Keep the replay path low-latency through bounded command/replay work, asynchronous pipeline creation/prewarm and a driver/device-compatible pipeline cache; do not move full shader translation onto every draw.
+- Keep pipeline-cache compatibility tied to Vulkan's device/driver cache identity and the existing shader-library stamp. Never reuse cache data across incompatible drivers or devices merely because both are Adreno.
+- Keep the existing native touchscreen/gamepad controls and their functional mappings; visual restyling must not replace input behavior.
+
+The firmware report is a guest-semantics source. Adreno 810 Vulkan limits, cache behavior, memory budgets and driver identity must still be measured on the Nothing Phone 3a itself before any device-specific compiler, subgroup, alignment or synchronization change.
+
 ## CPU execution
 
 - Keep the existing ARM64-native guest/runtime execution path; do not add a general CPU instruction translator or JIT.

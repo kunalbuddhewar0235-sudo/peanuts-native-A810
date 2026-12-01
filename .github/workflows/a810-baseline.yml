@@ -1,6 +1,11 @@
 name: A810 Android baseline APK
 
 on:
+  # One user-authorized baseline build when this workflow is updated; ordinary source commits stay manual.
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/a810-baseline.yml'
   workflow_dispatch:
     inputs:
       build_turnip:
