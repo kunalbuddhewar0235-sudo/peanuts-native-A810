@@ -1,4 +1,4 @@
-# A810 / 4 GB working-set profile — audit and design
+# A810 / 5 GB memory-target profile — audit and design
 
 Status: upstream memory paths audited; conservative Luigi's Mansion 3 low-RAM profile overrides are applied by the reproducible A810 overlay. The new standalone four-pool policy test is not wired into production.
 
@@ -7,7 +7,7 @@ Status: upstream memory paths audited; conservative Luigi's Mansion 3 low-RAM pr
 - SoC: Qualcomm Snapdragon 7s Gen 3
 - GPU: Adreno 810
 - Physical RAM: 8 GB
-- Requested target: keep the emulator/game process near a 4 GB working-set ceiling where the title permits it. This is a soft engineering target, not a promise of 4 GB available RAM or universal game compatibility.
+- Requested target: keep the emulator/game process within a 5 GB working-set budget where the title permits it. This is a target to measure and enforce through safe subsystem budgets; it is not yet a verified hard cap on total Android process RSS/PSS or Vulkan driver memory.
 
 ## Upstream audit (main at `dbbdb852e5fed02aeec6bdaba458f96e6b9c4db1`)
 The upstream source already contains substantial memory-management work. We should extend and measure it rather than create a parallel allocator.
@@ -48,7 +48,7 @@ The upstream source already contains substantial memory-management work. We shou
 ## Safety and acceptance criteria
 - A successful compile is not a successful device test.
 - File-backed storage is not extra RAM and does not guarantee stability; it consumes storage bandwidth and may add page faults.
-- Never force a fixed 4 GiB allocation cap without tracing all consumers.
+- Do not enforce a blunt 5 GiB cap by shrinking guest memory or killing allocations. First account for guest pools, Vulkan images/buffers, staging, shader/pipeline caches, native allocations and driver-visible memory; then enforce coordinated budgets with safe failure paths.
 - Validate launcher, loading, intro and gameplay separately for Luigi's Mansion 3.
 - Compare peak PSS/RSS, PSI/memory pressure, cache sizes, frame pacing, rendering correctness and Android kill/OOM reason.
 - Keep every experimental option reversible.
