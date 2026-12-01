@@ -76,14 +76,14 @@ replace_once(
 )
 def ensure_env_switch_row():
     table = UP / "docs/env_switches.tsv"
-    row = "DM_VK_PROCESS_CACHE_CAP_MB\\tdiagnostic\\t=<MiB> soft texture-cache retention ceiling based on process VmRSS; default 4096, 0 disables; not a hard total-process cap"
+    row = "DM_VK_PROCESS_CACHE_CAP_MB\tdiagnostic\t=<MiB> soft texture-cache retention ceiling based on process VmRSS; default 4096, 0 disables; not a hard total-process cap"
     lines = table.read_text(encoding="utf-8").splitlines()
-    found = [line for line in lines if line and not line.startswith("#") and line.split("\\t", 1)[0] == "DM_VK_PROCESS_CACHE_CAP_MB"]
+    found = [line for line in lines if line and not line.startswith("#") and line.split("\t", 1)[0] == "DM_VK_PROCESS_CACHE_CAP_MB"]
     if found:
         if found != [row]:
             raise SystemExit(f"conflicting DM_VK_PROCESS_CACHE_CAP_MB documentation row: {found}")
         return
-    table.write_text("\\n".join(lines + [row]) + "\\n", encoding="utf-8")
+    table.write_text("\n".join(lines + [row]) + "\n", encoding="utf-8")
 
 ensure_env_switch_row()
 print("A810 process-aware texture-cache governor integrated into pinned Vulkan replay.")
